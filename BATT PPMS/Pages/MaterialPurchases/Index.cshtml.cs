@@ -166,8 +166,8 @@ namespace BATT_PPMS.Pages.MaterialPurchases
             if (check != null) return check;
 
             var error = InputValidator.First(
-                InputValidator.Text(note, "Ghi chú mua hàng", 300),
-                totalCost is < 0m or > 99_999_999_999m ? "Tổng chi phí không hợp lệ." : null);
+                InputValidator.Text(note, "Ghi chú mua hàng", 1500),
+                totalCost is < 0m or > 9_999_999_999_999_999_999_999_999m ? "Tổng chi phí không hợp lệ (tối đa 25 chữ số)." : null);
             if (error != null) return Fail(error);
 
             string? invoicePath = null;
@@ -198,7 +198,7 @@ namespace BATT_PPMS.Pages.MaterialPurchases
             var check = RequireRole(RoleConstants.Manager);
             if (check != null) return check;
 
-            var error = InputValidator.Text(reason, "Lý do từ chối", 300, required: true);
+            var error = InputValidator.Text(reason, "Lý do từ chối", 1500, required: true);
             if (error != null) return Fail(error);
 
             return await ResolveAsync(id, purchased: false, null, reason);
@@ -302,6 +302,6 @@ namespace BATT_PPMS.Pages.MaterialPurchases
             });
         }
 
-        private static string Clip(string text) => text.Length <= 500 ? text : text.Substring(0, 499) + "…";
+        private static string Clip(string text) => text.Length <= 1500 ? text : text.Substring(0, 1499) + "…";
     }
 }

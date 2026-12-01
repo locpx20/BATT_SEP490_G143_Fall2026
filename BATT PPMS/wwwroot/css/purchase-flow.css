@@ -1,0 +1,161 @@
+/* Giao diện dùng chung cho các Popup Modal của luồng Thu mua & Kho nguyên liệu (Purchase & Inbound Flow) */
+.pm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .5);
+    backdrop-filter: blur(3px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+}
+.pm-overlay.open {
+    display: flex;
+}
+.pm-dialog {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, .15), 0 8px 10px -6px rgba(0, 0, 0, .1);
+    margin: auto;
+    overflow: hidden;
+}
+.pm-dialog > form {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 32px);
+    margin: 0;
+}
+.pm-dialog.pm-lg {
+    max-width: 660px;
+}
+.pm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 22px;
+    border-bottom: 1px solid #f1f5f9;
+    flex-shrink: 0;
+}
+.pm-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0;
+}
+.pm-close {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: none;
+    border-radius: 8px;
+    font-size: 18px;
+    color: #64748b;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.pm-close:hover {
+    background: #f1f5f9;
+}
+.pm-body {
+    padding: 18px 22px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+}
+.pm-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 22px;
+    border-top: 1px solid #f1f5f9;
+    background: #ffffff;
+    flex-shrink: 0;
+}
+.pm-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+}
+.pm-grid > div {
+    min-width: 0;
+}
+.pm-grid .pm-full {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+.pm-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 5px;
+}
+.pm-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: #0f172a;
+    background: #ffffff;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+textarea.pm-input {
+    height: auto;
+    min-height: 68px;
+    padding: 8px 12px;
+    line-height: 1.45;
+    resize: vertical;
+}
+.pm-input:focus {
+    outline: none;
+    border-color: #193f35;
+    box-shadow: 0 0 0 3px rgba(25, 63, 53, .12);
+}
+.pm-input[readonly] {
+    background: #f4f2ea;
+    font-weight: 600;
+    cursor: not-allowed;
+}
+.pm-hint {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 4px;
+    display: block;
+}
+.pm-btn-cancel {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.pm-btn-primary {
+    background: #193f35;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+
+/* Trang thu mua / kho nguyen lieu: tran het chieu rong man hinh lon (khong bi gioi han max-width) */
+.page-content:has(.pf-wide) { max-width: none !important; width: 100% !important; }
+.pf-wide { width: 100% !important; max-width: none !important; }

@@ -470,15 +470,15 @@ public class MaintenanceRequestMetadata
     public object? Location { get; set; }
 
     [Display(Name = "Lý do từ chối")]
-    [StringLength(500, ErrorMessage = "{0} không được vượt quá {1} ký tự.")]
+    [StringLength(1500, ErrorMessage = "{0} không được vượt quá {1} ký tự.")]
     public object? RejectionReason { get; set; }
 
     [Display(Name = "Ghi chú phân công")]
-    [StringLength(500, ErrorMessage = "{0} không được vượt quá {1} ký tự.")]
+    [StringLength(1500, ErrorMessage = "{0} không được vượt quá {1} ký tự.")]
     public object? AssignmentNote { get; set; }
 
     [Display(Name = "Ghi chú hoàn thành")]
-    [StringLength(500, ErrorMessage = "{0} không được vượt quá {1} ký tự.")]
+    [StringLength(1500, ErrorMessage = "{0} không được vượt quá {1} ký tự.")]
     public object? CompletionNote { get; set; }
 
 }

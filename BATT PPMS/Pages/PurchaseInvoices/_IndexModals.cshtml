@@ -1,0 +1,259 @@
+@model BATT_PPMS.Pages.PurchaseInvoices.IndexModel
+@using BATT_PPMS.Helpers
+@using System.Globalization
+@{
+    var viCulture = new CultureInfo("vi-VN");
+}
+
+@if (Model.CanCreateOrder)
+{
+<!-- POPUP 1: TẠO YÊU CẦU THU MUA (BƯỚC 1) -->
+<div class="pm-overlay" id="createPlanModal" onclick="if (event.target === this) closePmModal('createPlanModal')">
+    <div class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="createPlanTitle">
+        <form method="post" asp-page-handler="CreatePurchasePlan">
+            <input type="hidden" name="materialId" value="@Model.DefaultMaterialId" />
+
+            <div class="pm-head">
+                <h5 class="pm-title" id="createPlanTitle">Tạo yêu cầu thu mua</h5>
+                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('createPlanModal')">&times;</button>
+            </div>
+
+            <div class="pm-body">
+                <div class="pm-grid">
+                    <div>
+                        <label class="pm-label" for="plannedWeightInput">Khối lượng cần mua <span style="color: #e53e3e;">*</span></label>
+                        <input type="number" name="plannedWeight" id="plannedWeightInput" min="1" max="@PurchasePricing.MaxOrderQuantity" data-max="@PurchasePricing.MaxOrderQuantity" step="any" placeholder="40000" onkeydown="blockInvalidNumberKeys(event)" oninput="limitQuantityInput(this, @PurchasePricing.MaxOrderQuantity)" required class="pm-input" />
+                        <span class="pm-hint">kg (tối đa @PurchasePricing.FormatDot(PurchasePricing.MaxOrderQuantity) kg)</span>
+                    </div>
+                    <div>
+                        <label class="pm-label" for="ceilingPriceInput">Giá trần <span style="color: #e53e3e;">*</span></label>
+                        <input type="text" name="ceilingPrice" id="ceilingPriceInput" value="@PurchasePricing.FormatDot(Model.CurrentCeilingPrice)" readonly tabindex="-1" class="pm-input" />
+                        <span class="pm-hint">VNĐ / kg</span>
+                    </div>
+
+                    <div class="pm-full" style="font-size: 11px; color: #166534; background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 6px; padding: 6px 10px;">
+                        <i class="bi bi-info-circle-fill"></i> Giá trần tự động lấy từ <strong>Giá Thu mua Nguyên liệu</strong> hiện hành (@PurchasePricing.FormatDot(Model.CurrentCeilingPrice) VNĐ/kg cho <em>@Model.DefaultMaterialName</em>).
+                    </div>
+
+                    <div class="pm-full">
+                        <label class="pm-label">Nhân viên thu mua được phân công (có thể chọn nhiều nhân viên) <span style="color: #e53e3e;">*</span></label>
+                        <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; max-height: 240px; overflow-y: auto; background: #ffffff; display: flex; flex-direction: column; gap: 10px;">
+                            @if (!Model.PurchasingStaffs.Any())
+                            {
+                                <span style="font-size: 12px; color: #94a3b8;">Chưa có nhân viên thu mua (Purchasing Staff) nào đang hoạt động.</span>
+                            }
+                            @for (int i = 0; i < Model.PurchasingStaffs.Count; i++)
+                            {
+                                var staff = Model.PurchasingStaffs[i];
+                                var isChecked = i == 0;
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc;">
+                                    <label for="staffCheck_@staff.UserId" style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; color: #1e293b; font-weight: 600;">
+                                        <input type="checkbox" name="assignedStaffIds" id="staffCheck_@staff.UserId" class="create-staff-check" value="@staff.UserId" @(isChecked ? "checked" : "")
+                                               onchange="toggleStaffNoteBox('staffNoteWrap_@staff.UserId', this.checked, 'createStaffError')"
+                                               style="width: 17px; height: 17px; margin: 0; cursor: pointer;" />
+                                        <span>@staff.FullName</span>
+                                    </label>
+                                    <div id="staffNoteWrap_@staff.UserId" style="margin-top: 8px; display: @(isChecked ? "block" : "none");">
+                                        <input type="text" name="staffNote_@staff.UserId" class="pm-input" style="height: 36px; font-size: 12.5px;"
+                                               placeholder="Ghi chú phân chia cho @staff.FullName (VD: Mua 20.000 kg từ NCC A...)" />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div id="createStaffError" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 12px; font-weight: 500;">
+                            <i class="bi bi-exclamation-circle-fill me-1"></i> Vui lòng chọn ít nhất 1 nhân viên thu mua được phân công.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pm-foot">
+                <button type="button" class="pm-btn-cancel" onclick="closePmModal('createPlanModal')">Hủy</button>
+                <button type="submit" class="pm-btn-primary" onclick="return validateStaffSelection('.create-staff-check', 'createStaffError')">Gửi phiếu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- POPUP 2: CHỈNH SỬA YÊU CẦU THU MUA (KHI CHƯA CÓ PHIẾU MUA HÀNG) -->
+<div class="pm-overlay" id="editPlanModal" onclick="if (event.target === this) closePmModal('editPlanModal')">
+    <div class="pm-dialog" role="dialog" aria-modal="true">
+        <form method="post" asp-page-handler="UpdatePurchasePlan">
+            <input type="hidden" name="invoiceId" id="editInvoiceIdInput" />
+            <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
+            <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
+            <input type="hidden" name="StaffFilter" value="@Model.StaffFilter" />
+            <input type="hidden" name="DateFilter" value="@Model.DateFilter" />
+            <input type="hidden" name="PageSize" value="@Model.PageSize" />
+            <input type="hidden" name="CurrentPage" value="@Model.CurrentPage" />
+
+            <div class="pm-head">
+                <h5 class="pm-title">Chỉnh sửa yêu cầu thu mua <span id="editInvoiceCodeText" style="font-family: monospace;"></span></h5>
+                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('editPlanModal')">&times;</button>
+            </div>
+
+            <div class="pm-body">
+                <div class="pm-grid">
+                    <div>
+                        <label class="pm-label" for="editPlannedWeightInput">Khối lượng cần mua <span style="color: #e53e3e;">*</span></label>
+                        <input type="number" name="plannedWeight" id="editPlannedWeightInput" min="1" max="@PurchasePricing.MaxOrderQuantity" data-max="@PurchasePricing.MaxOrderQuantity" step="any" onkeydown="blockInvalidNumberKeys(event)" oninput="limitQuantityInput(this, @PurchasePricing.MaxOrderQuantity)" required class="pm-input" />
+                        <span class="pm-hint">kg (tối đa @PurchasePricing.FormatDot(PurchasePricing.MaxOrderQuantity) kg)</span>
+                    </div>
+                    <div>
+                        <label class="pm-label" for="editCeilingPriceInput">Giá trần <span style="color: #e53e3e;">*</span></label>
+                        <input type="text" id="editCeilingPriceInput" readonly tabindex="-1" class="pm-input" />
+                        <span class="pm-hint">VNĐ / kg (chỉ đọc)</span>
+                    </div>
+
+                    <div class="pm-full">
+                        <label class="pm-label">Nhân viên thu mua được phân công (có thể chọn nhiều nhân viên) <span style="color: #e53e3e;">*</span></label>
+                        <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; max-height: 240px; overflow-y: auto; background: #ffffff; display: flex; flex-direction: column; gap: 10px;">
+                            @for (int i = 0; i < Model.PurchasingStaffs.Count; i++)
+                            {
+                                var staff = Model.PurchasingStaffs[i];
+                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc;">
+                                    <label for="editStaffCheck_@staff.UserId" style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; color: #1e293b; font-weight: 600;">
+                                        <input type="checkbox" name="assignedStaffIds" id="editStaffCheck_@staff.UserId" class="edit-staff-check" value="@staff.UserId"
+                                               onchange="toggleStaffNoteBox('editStaffNoteWrap_@staff.UserId', this.checked, 'editStaffError')"
+                                               style="width: 17px; height: 17px; margin: 0; cursor: pointer;" />
+                                        <span>@staff.FullName</span>
+                                    </label>
+                                    <div id="editStaffNoteWrap_@staff.UserId" style="margin-top: 8px; display: none;">
+                                        <input type="text" name="editStaffNote_@staff.UserId" id="editStaffNoteInput_@staff.UserId" class="pm-input" style="height: 36px; font-size: 12.5px;"
+                                               placeholder="Ghi chú phân chia cho @staff.FullName (VD: Mua 20.000 kg từ NCC A...)" />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div id="editStaffError" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 12px; font-weight: 500;">
+                            <i class="bi bi-exclamation-circle-fill me-1"></i> Vui lòng chọn ít nhất 1 nhân viên thu mua được phân công.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pm-foot">
+                <button type="button" class="pm-btn-cancel" onclick="closePmModal('editPlanModal')">Hủy</button>
+                <button type="submit" class="pm-btn-primary" onclick="return validateStaffSelection('.edit-staff-check', 'editStaffError')">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- POPUP 3: XÁC NHẬN XÓA YÊU CẦU THU MUA -->
+<div class="pm-overlay" id="deletePlanModal" onclick="if (event.target === this) closePmModal('deletePlanModal')">
+    <div class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="deletePlanTitle" style="max-width: 440px;">
+        <form method="post" asp-page-handler="DeletePurchasePlan">
+            <input type="hidden" name="invoiceId" id="deleteInvoiceIdInput" />
+            <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
+            <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
+            <input type="hidden" name="StaffFilter" value="@Model.StaffFilter" />
+            <input type="hidden" name="DateFilter" value="@Model.DateFilter" />
+            <input type="hidden" name="PageSize" value="@Model.PageSize" />
+            <input type="hidden" name="CurrentPage" value="@Model.CurrentPage" />
+
+            <div class="pm-head">
+                <h5 class="pm-title" id="deletePlanTitle" style="display: flex; align-items: center; gap: 10px;">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </span>
+                    <span>Xác nhận xóa yêu cầu thu mua</span>
+                </h5>
+                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('deletePlanModal')">&times;</button>
+            </div>
+
+            <div class="pm-body">
+                <p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0;">
+                    Bạn có chắc chắn muốn xóa yêu cầu thu mua
+                    <span id="deleteInvoiceCodeBadge" style="display: inline-flex; align-items: center; background: #faf4e8; border: 1px solid #ecdcc0; border-left: 3px solid #c88a2e; border-radius: 4px; padding: 1px 7px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #6d4d12; margin: 0 2px;"></span>
+                    (<strong id="deletePlannedQtyText"></strong> kg)?
+                </p>
+                <div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; font-size: 12px; color: #991b1b;">
+                    Hành động này sẽ xóa vĩnh viễn yêu cầu thu mua khỏi hệ thống và không thể hoàn tác.
+                </div>
+            </div>
+
+            <div class="pm-foot">
+                <button type="button" class="pm-btn-cancel" onclick="closePmModal('deletePlanModal')">Hủy</button>
+                <button type="submit" class="pm-btn-primary" style="background: #b91c1c; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="bi bi-trash"></i>
+                    <span>Xóa yêu cầu</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+}
+
+<!-- POPUP 4: TẠO NHANH PHIẾU MUA HÀNG NGAY TRÊN MÀN HÌNH DANH SÁCH (CHỈ DÀNH CHO PURCHASING STAFF) -->
+@if (Model.CanCreateSubReceipt)
+{
+    <div class="pm-overlay" id="quickCreateReceiptModal" onclick="if (event.target === this) closePmModal('quickCreateReceiptModal')">
+        <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
+            <form method="post" asp-page="/PurchaseInvoices/Detail" asp-page-handler="CreateReceipt" enctype="multipart/form-data">
+                <input type="hidden" name="returnToIndex" value="true" />
+                <div class="pm-head">
+                    <h5 class="pm-title">Tạo phiếu mua hàng</h5>
+                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('quickCreateReceiptModal')">&times;</button>
+                </div>
+                <div class="pm-body">
+                    <div class="pm-grid">
+                        <div>
+                            <label class="pm-label">Yêu cầu thu mua được giao <span style="color: #e53e3e;">*</span></label>
+                            <select name="invoiceId" id="quickInvoiceIdSelect" class="pm-input" required onchange="onQuickInvoiceChange(this)">
+                                @foreach (var inv in Model.ActiveAssignedInvoices)
+                                {
+                                    var rem = Math.Max(0m, inv.PlannedQuantity - inv.WeighedQuantity);
+                                    <option value="@inv.InvoiceId"
+                                            data-ceiling="@inv.UnitPrice.ToString("0.##", CultureInfo.InvariantCulture)"
+                                            data-remaining="@rem.ToString("0.##", CultureInfo.InvariantCulture)">
+                                        @inv.InvoiceCode (Còn lại: @rem.ToString("N0", viCulture) / @inv.PlannedQuantity.ToString("N0", viCulture) kg — Giá trần: @inv.UnitPrice.ToString("N0", viCulture) VNĐ/kg)
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="pm-label">Nhà cung cấp <span style="color: #e53e3e;">*</span></label>
+                            <select name="supplierId" class="pm-input" required>
+                                <option value="">Chọn...</option>
+                                @foreach (var s in Model.ActiveSuppliers)
+                                {
+                                    <option value="@s.SupplierId">@s.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="pm-label">Khối lượng ước tính <span style="color: #e53e3e;">*</span></label>
+                            <input type="number" name="weighedQuantity" id="quickWeighedQtyInput" min="1" max="@PurchasePricing.MaxOrderQuantity" data-max="@PurchasePricing.MaxOrderQuantity" step="any" placeholder="Vd: 5000" onkeydown="blockInvalidNumberKeys(event)" oninput="limitQuantityInput(this, @PurchasePricing.MaxOrderQuantity)" required class="pm-input" />
+                            <span class="pm-hint" id="quickRemainingHint">kg (tối đa bằng khối lượng còn lại của yêu cầu thu mua)</span>
+                        </div>
+                        <div>
+                            <label class="pm-label">Giá mua thực tế <span style="color: #e53e3e;">*</span></label>
+                            <input type="text" inputmode="numeric" name="actualPrice" id="quickActualPriceInput" maxlength="11" data-max="@PurchasePricing.MaxUnitPrice" placeholder="Ví dụ: 25.000" autocomplete="off" oninput="formatIntegerPriceInput(this)" required class="pm-input" />
+                            <span class="pm-hint" id="quickCeilingHint">VNĐ / kg (chỉ nhập số nguyên, tối đa theo giá trần)</span>
+                        </div>
+                        <div class="pm-full">
+                            <label class="pm-label">Ảnh minh chứng / hàng hóa <span style="color: #e53e3e;">*</span></label>
+                            <input type="file" name="scalePhoto" id="quickScalePhotoInput" accept="image/*" required class="pm-input" onchange="previewInputImage(this, 'quickScalePreviewWrap', 'quickScalePreviewImg', 'quickScalePreviewName')" />
+                            <span class="pm-hint">Có thể chọn tệp, kéo-thả ảnh hoặc bấm Ctrl+V để dán ảnh</span>
+                            <div id="quickScalePreviewWrap" style="display: none; margin-top: 10px; border: 1px solid #d9dfd3; border-radius: 10px; padding: 8px; background: #f8faf7;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                                    <span id="quickScalePreviewName" style="font-size: 11.5px; font-weight: 600; color: #243d35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+                                    <button type="button" onclick="clearInputImage('quickScalePhotoInput', 'quickScalePreviewWrap', 'quickScalePreviewImg', 'quickScalePreviewName')" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;">
+                                        <i class="bi bi-x"></i> Xoá ảnh
+                                    </button>
+                                </div>
+                                <img id="quickScalePreviewImg" src="" alt="Xem trước ảnh minh chứng" style="display: block; max-width: 100%; max-height: 200px; border-radius: 8px; object-fit: contain; margin: 0 auto; border: 1px solid #e6eae1; background: #fff;" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="pm-foot">
+                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('quickCreateReceiptModal')">Hủy</button>
+                    <button type="submit" class="pm-btn-primary">Gửi đơn mua chờ Manager duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+

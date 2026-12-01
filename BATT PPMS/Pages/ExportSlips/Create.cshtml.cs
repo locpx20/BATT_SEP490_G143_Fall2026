@@ -105,6 +105,13 @@ namespace BATT_PPMS.Pages.ExportSlips
                 return RedirectToPage("/Deliveries/Detail", new { id = deliveryId });
             }
 
+            if (Input.Note != null && Input.Note.Trim().Length > 1500)
+            {
+                ErrorMessage = "Ghi chú phiếu xuất kho không được vượt quá 1500 ký tự.";
+                await LoadBatchesAsync();
+                return Page();
+            }
+
             var selectedLines = Input.Lines.Where(l => l.Bags > 0).ToList();
             if (selectedLines.Count == 0)
             {

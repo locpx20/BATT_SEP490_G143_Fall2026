@@ -38,7 +38,7 @@
             <span class="warehouse-pending-count" data-warehouse-count="finishedReceipts" hidden="@(Model.Counts.FinishedReceipts == 0)" aria-label="@Model.Counts.FinishedReceipts phiếu nhập thành phẩm chờ xử lý">@Model.Counts.FinishedReceipts</span>
         </a>
     </details>
-    <a class="nav-item @(Model.ActivePage == "Delivery" ? "active" : "")" href="/Deliveries/Index"><i class="bi bi-truck" aria-hidden="true"></i><span>Yêu cầu xuất kho</span></a>
-    <a class="nav-item @(Model.ActivePage == "ExportSlip" ? "active" : "")" href="/ExportSlips/Index"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Phiếu xuất kho</span></a>
+    <a class="nav-item @(Model.ActivePage == "Delivery" ? "active" : "")" href="/Deliveries/Index"><i class="bi bi-truck" aria-hidden="true"></i><span>Yêu cầu xuất kho</span><span class="warehouse-pending-count" hidden="@(Model.Counts.Deliveries == 0)" aria-label="@Model.Counts.Deliveries yêu cầu xuất kho chờ kiểm tra">@Model.Counts.Deliveries</span></a>
+    <a class="nav-item @(Model.ActivePage == "ExportSlip" ? "active" : "")" href="/ExportSlips/Index"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Phiếu xuất kho</span><span class="warehouse-pending-count" hidden="@(Model.Counts.ExportSlips == 0)" aria-label="@Model.Counts.ExportSlips phiếu xuất kho đang xử lý">@Model.Counts.ExportSlips</span></a>
 </div>
 </div>

@@ -28,7 +28,7 @@ namespace BATT_PPMS.Pages.Maintenance
     /// </summary>
     public class DetailsModel : BasePageModel
     {
-        private const int AssignNoteMax = 300;
+        private const int AssignNoteMax = 1500;
         private const int MaterialQtyMax = 9999;
         private const int MaterialLinesMax = 20;
 
@@ -186,7 +186,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (RepairStatus.Normalize(request.Status) != RepairStatus.Pending)
                 return Fail(id, $"Yêu cầu REQ-{id:D4} không còn ở trạng thái chờ duyệt.");
 
-            var reasonError = InputValidator.Text(reason, "Lý do từ chối", 500, required: true);
+            var reasonError = InputValidator.Text(reason, "Lý do từ chối", 1500, required: true);
             if (reasonError != null) return Fail(id, reasonError);
 
             var now = DateTime.Now;
@@ -252,7 +252,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (RepairStatus.Normalize(request.Status) != RepairStatus.Assigned)
                 return Fail(id, "Yêu cầu này không ở trạng thái chờ xác nhận.");
 
-            var noteError = InputValidator.Text(note, "Ghi chú", 500);
+            var noteError = InputValidator.Text(note, "Ghi chú", 1500);
             if (noteError != null) return Fail(id, noteError);
 
             var now = DateTime.Now;
@@ -283,7 +283,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (currentStatus != RepairStatus.InProgress && currentStatus != RepairStatus.WaitingMaterial)
                 return Fail(id, "Chỉ tạo yêu cầu mua vật tư được khi yêu cầu đang ở trạng thái sửa chữa hoặc chờ vật tư.");
 
-            var noteError = InputValidator.Text(note, "Ghi chú mua vật tư", 300);
+            var noteError = InputValidator.Text(note, "Ghi chú mua vật tư", 1500);
             if (noteError != null) return Fail(id, noteError);
 
             var (lines, error) = ParseItems(itemNames, quantities, units);
@@ -341,7 +341,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (RepairStatus.Normalize(request.Status) != RepairStatus.InProgress)
                 return Fail(id, "Chỉ hoàn thành được yêu cầu đang sửa chữa.");
 
-            var noteError = InputValidator.Text(note, "Ghi chú hoàn thành", 500, required: true);
+            var noteError = InputValidator.Text(note, "Ghi chú hoàn thành", 1500, required: true);
             if (noteError != null) return Fail(id, noteError);
 
             var now = DateTime.Now;
@@ -350,6 +350,9 @@ namespace BATT_PPMS.Pages.Maintenance
             request.Status = RepairStatus.PendingVerification;
             request.CompletedAt = now;
             request.CompletionNote = cleanNote;
+
+            // Báo sửa xong: mở khóa và đưa máy về Đang hoạt động (trừ khi còn yêu cầu dừng máy khác đang mở)
+            await MachineStatusGuard.ReleaseAsync(_context, request.BrokenReport.MachineId, request.RequestId);
 
             AddLog(request, RepairAction.VerificationRequested, RepairStatus.InProgress, RepairStatus.PendingVerification, cleanNote, now);
 
@@ -377,7 +380,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (RepairStatus.Normalize(request.Status) != RepairStatus.PendingVerification)
                 return Fail(id, "Yêu cầu này không ở trạng thái chờ nghiệm thu.");
 
-            var noteError = InputValidator.Text(note, "Ghi chú nghiệm thu", 500);
+            var noteError = InputValidator.Text(note, "Ghi chú nghiệm thu", 1500);
             if (noteError != null) return Fail(id, noteError);
 
             var now = DateTime.Now;
@@ -418,7 +421,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (RepairStatus.Normalize(request.Status) != RepairStatus.PendingVerification)
                 return Fail(id, "Yêu cầu này không ở trạng thái chờ nghiệm thu.");
 
-            var reasonError = InputValidator.Text(reason, "Lý do chưa đạt", 500, required: true);
+            var reasonError = InputValidator.Text(reason, "Lý do chưa đạt", 1500, required: true);
             if (reasonError != null) return Fail(id, reasonError);
 
             var now = DateTime.Now;
@@ -426,6 +429,13 @@ namespace BATT_PPMS.Pages.Maintenance
 
             request.Status = RepairStatus.InProgress;
             request.BrokenReport.Status = StatusConstants.UnderMaintenance;
+
+            // Nghiệm thu không đạt: nếu yêu cầu có đánh dấu dừng máy, đưa máy lại về Ngừng hoạt động
+            if (request.MachineStopped)
+            {
+                var machine = await _context.Machines.FindAsync(request.BrokenReport.MachineId);
+                if (machine != null) MachineStatusGuard.MarkDown(machine);
+            }
 
             AddLog(request, RepairAction.VerificationRejected, RepairStatus.PendingVerification, RepairStatus.InProgress,
                 $"Kiểm tra máy chưa đạt: {cleanReason}", now);
@@ -458,7 +468,7 @@ namespace BATT_PPMS.Pages.Maintenance
             if (current != RepairStatus.Pending && current != RepairStatus.Rejected)
                 return Fail(id, "Chỉ hủy được yêu cầu đang chờ duyệt hoặc đã bị từ chối.");
 
-            var reasonError = InputValidator.Text(reason, "Lý do hủy", 500);
+            var reasonError = InputValidator.Text(reason, "Lý do hủy", 1500);
             if (reasonError != null) return Fail(id, reasonError);
 
             request.Status = RepairStatus.Cancelled;
@@ -509,7 +519,7 @@ namespace BATT_PPMS.Pages.Maintenance
             return (lines, null);
         }
 
-        private static string Clip(string text) => text.Length <= 500 ? text : text.Substring(0, 499) + "…";
+        private static string Clip(string text) => text.Length <= 1500 ? text : text.Substring(0, 1499) + "…";
 
         // ------------------------------------------------------------------
         // Helpers

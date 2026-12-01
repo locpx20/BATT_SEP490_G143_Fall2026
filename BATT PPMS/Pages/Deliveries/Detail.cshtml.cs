@@ -89,7 +89,7 @@ namespace BATT_PPMS.Pages.Deliveries
 
             reason = reason?.Trim();
             if (string.IsNullOrEmpty(reason)) return Fail(id, "Vui lòng ghi rõ thông tin nào chưa đúng.");
-            if (reason.Length > 500) return Fail(id, "Lý do không được vượt quá 500 ký tự.");
+            if (reason.Length > 1500) return Fail(id, "Lý do không được vượt quá 1500 ký tự.");
 
             delivery.DeliveryStatus = "Returned";
             delivery.ReturnReason = reason;

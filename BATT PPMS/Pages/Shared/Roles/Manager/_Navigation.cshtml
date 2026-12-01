@@ -1,6 +1,7 @@
-@model string
+@model BATT_PPMS.Helpers.RoleNavigationModel
 @{
-    var ap = Model;
+    var ap = Model.ActivePage;
+    var counts = Model.Counts;
     var tab = ViewContext.HttpContext.Request.Query["tab"].ToString();
     var shiftReportActive = ap == "ShiftReport";
     var receiptReportActive = shiftReportActive && tab == "receipts";
@@ -17,16 +18,16 @@
     <a class="nav-item @(ap == "Personnel" ? "active" : "")" href="/Personnel/Index"><i class="bi bi-calendar-week" aria-hidden="true"></i><span>Phân công công việc</span></a>
     <a class="nav-item @(ap == "QC" ? "active" : "")" href="/QC/Index"><i class="bi bi-patch-check" aria-hidden="true"></i><span>Kiểm tra chất lượng</span></a>
     <details class="owner-nav-details" open="@(ap is "Maintenance" or "MaterialPurchase" or "BrokenReport" or "Machines")">
-        <summary class="nav-item"><i class="bi bi-wrench"></i><span>Sự cố &amp; bảo trì</span><i class="bi bi-chevron-down"></i></summary>
-        <a class="nav-item @(ap is "Maintenance" or "BrokenReport" ? "active" : "")" href="/Maintenance/Index">Sự cố &amp; máy móc</a>
+        <summary class="nav-item"><i class="bi bi-wrench"></i><span>Sự cố &amp; bảo trì</span><span class="nav-notice-count" hidden="@(counts.MaintenanceTotal == 0)" aria-label="@counts.MaintenanceTotal mục bảo trì chờ xử lý">@counts.MaintenanceTotal</span><i class="bi bi-chevron-down"></i></summary>
+        <a class="nav-item @(ap is "Maintenance" or "BrokenReport" ? "active" : "")" href="/Maintenance/Index"><span>Sự cố &amp; máy móc</span><span class="nav-notice-count" hidden="@(counts.Maintenance == 0)" aria-label="@counts.Maintenance yêu cầu sửa chữa chờ xử lý">@counts.Maintenance</span></a>
         <a class="nav-item @(ap == "Machines" ? "active" : "")" href="/Machines/Index">Danh mục Máy móc</a>
-        <a class="nav-item @(ap == "MaterialPurchase" ? "active" : "")" href="/MaterialPurchases/Index">Vật tư bảo trì</a>
+        <a class="nav-item @(ap == "MaterialPurchase" ? "active" : "")" href="/MaterialPurchases/Index"><span>Vật tư bảo trì</span><span class="nav-notice-count" hidden="@(counts.MaterialPurchases == 0)" aria-label="@counts.MaterialPurchases yêu cầu mua vật tư chờ xử lý">@counts.MaterialPurchases</span></a>
     </details>
     <details class="owner-nav-details" open="@(ap is "OrderList" or "Delivery" or "ExportSlip")">
-        <summary class="nav-item"><i class="bi bi-cart-check"></i><span>Bán hàng &amp; xuất kho</span><i class="bi bi-chevron-down"></i></summary>
-        <a class="nav-item @(ap == "OrderList" ? "active" : "")" href="/Orders/Index">Yêu cầu bán hàng</a>
-        <a class="nav-item @(ap == "Delivery" ? "active" : "")" href="/Deliveries/Index">Yêu cầu xuất kho</a>
-        <a class="nav-item @(ap == "ExportSlip" ? "active" : "")" href="/ExportSlips/Index">Phiếu xuất kho</a>
+        <summary class="nav-item"><i class="bi bi-cart-check"></i><span>Bán hàng &amp; xuất kho</span><span class="nav-notice-count" hidden="@(counts.SalesExportTotal == 0)" aria-label="@counts.SalesExportTotal mục bán hàng và xuất kho chờ xử lý">@counts.SalesExportTotal</span><i class="bi bi-chevron-down"></i></summary>
+        <a class="nav-item @(ap == "OrderList" ? "active" : "")" href="/Orders/Index"><span>Yêu cầu bán hàng</span><span class="nav-notice-count" hidden="@(counts.Orders == 0)">@counts.Orders</span></a>
+        <a class="nav-item @(ap == "Delivery" ? "active" : "")" href="/Deliveries/Index"><span>Yêu cầu xuất kho</span><span class="nav-notice-count" hidden="@(counts.Deliveries == 0)" aria-label="@counts.Deliveries yêu cầu xuất kho cần xử lý">@counts.Deliveries</span></a>
+        <a class="nav-item @(ap == "ExportSlip" ? "active" : "")" href="/ExportSlips/Index"><span>Phiếu xuất kho</span><span class="nav-notice-count" hidden="@(counts.ExportSlips == 0)" aria-label="@counts.ExportSlips phiếu xuất kho đang xử lý">@counts.ExportSlips</span></a>
     </details>
     <a class="nav-item @(ap == "Inventory" && tab != "finished" ? "active" : "")" href="/Inventory/Index?tab=raw"><i class="bi bi-box"></i><span>Kho nguyên liệu thô</span></a>
     <a class="nav-item @(ap == "Inventory" && tab == "finished" ? "active" : "")" href="/Inventory/Index?tab=finished"><i class="bi bi-stack"></i><span>Kho viên nén thành phẩm</span></a>

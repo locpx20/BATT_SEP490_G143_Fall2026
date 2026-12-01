@@ -65,14 +65,15 @@ namespace BATT_PPMS.Pages.PurchasePrices
             return Page();
         }
 
-        public async Task<IActionResult> OnPostUpdatePriceAsync(int priceMaterialId, long newPrice, string? expectedOldPrice, string? reason)
+        public async Task<IActionResult> OnPostUpdatePriceAsync(int priceMaterialId, string? newPrice, string? expectedOldPrice, string? reason)
         {
             var check = RequireRole(RoleConstants.Owner);
             if (check != null) return check;
 
-            if (newPrice < 1 || newPrice > PurchasePricing.MaxUnitPrice)
+            if (!PurchasePricing.TryParseIntegerPrice(newPrice, out var parsedNewPrice) ||
+                parsedNewPrice < 1 || parsedNewPrice > PurchasePricing.MaxUnitPrice)
             {
-                ErrorMessage = $"Đơn giá thu mua phải là số nguyên từ 1 đến {PurchasePricing.MaxUnitPrice:N0} đồng.";
+                ErrorMessage = $"Đơn giá thu mua phải là số nguyên từ 1 đến {PurchasePricing.FormatDot(PurchasePricing.MaxUnitPrice)} đồng (không nhập số thập phân).";
                 return RedirectToPage();
             }
 
@@ -97,7 +98,7 @@ namespace BATT_PPMS.Pages.PurchasePrices
                 return RedirectToPage();
             }
 
-            if (material.PurchasePrice == newPrice)
+            if (material.PurchasePrice == parsedNewPrice)
             {
                 ErrorMessage = "Giá mới trùng với giá hiện hành nên không có gì để thay đổi.";
                 return RedirectToPage();
@@ -108,18 +109,18 @@ namespace BATT_PPMS.Pages.PurchasePrices
             {
                 MaterialId = material.MaterialId,
                 OldPrice = material.PurchasePrice,
-                NewPrice = newPrice,
+                NewPrice = parsedNewPrice,
                 ChangedBy = CurrentUserId,
                 ChangedAt = DateTime.Now,
                 Reason = InputValidator.Clean(reason)
             });
             var oldPrice = material.PurchasePrice;
-            material.PurchasePrice = newPrice;
+            material.PurchasePrice = parsedNewPrice;
             await _context.SaveChangesAsync();
 
             SuccessMessage = oldPrice == null
-                ? $"Đã thiết lập giá thu mua '{material.MaterialName}': {newPrice:N0} đ/{material.Unit}. Giá này sẽ được dùng cho mọi đơn mua mới cho đến khi thay đổi."
-                : $"Đã đổi giá thu mua '{material.MaterialName}' từ {oldPrice.Value:N0} thành {newPrice:N0} đ/{material.Unit}. Các đơn mua đã tạo trước đó giữ nguyên giá cũ.";
+                ? $"Đã thiết lập giá thu mua '{material.MaterialName}': {PurchasePricing.FormatDot(parsedNewPrice)} đ/{material.Unit}. Giá này sẽ được dùng cho mọi đơn mua mới cho đến khi thay đổi."
+                : $"Đã đổi giá thu mua '{material.MaterialName}' từ {PurchasePricing.FormatDot(oldPrice.Value)} thành {PurchasePricing.FormatDot(parsedNewPrice)} đ/{material.Unit}. Các đơn mua đã tạo trước đó giữ nguyên giá cũ.";
             return RedirectToPage();
         }
 

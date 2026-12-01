@@ -6,8 +6,6 @@
     ViewData["Title"] = Model.Tab == "finished" ? "Kho thành phẩm" : "Kho nguyên vật liệu thô";
     ViewData["ActivePage"] = "Inventory";
     var viCulture = new CultureInfo("vi-VN");
-
-    var labelStyle = "font-size: 12px; color: #64748b; margin-bottom: 2px;";
 }
 
 @section Styles {
@@ -19,446 +17,56 @@
         <link rel="stylesheet" href="~/css/finished-stock.css" asp-append-version="true" />
     }
     <link rel="stylesheet" href="~/css/warehouse-import.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/purchase-flow.css" asp-append-version="true" />
     <style>
-        .wh-page-container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-
-        .wh-breadcrumb {
-            font-size: 13px;
-            color: #718096;
-            margin-bottom: 8px;
-        }
-
-        .wh-title {
-            font-size: 24px;
-            font-weight: 700;
-            color: #1a202c;
-            margin-bottom: 4px;
-        }
-
-        .wh-subtitle {
-            font-size: 14px;
-            color: #718096;
-            margin-bottom: 20px;
-        }
-
-        .wh-kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
-        }
-
-        .wh-kpi-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 16px 18px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        }
-
-        .wh-kpi-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #64748b;
-            margin-bottom: 6px;
-        }
-
-        .wh-kpi-val {
-            font-size: 22px;
-            font-weight: 800;
-            color: #1a202c;
-        }
-
-        .wh-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-            overflow: hidden;
-            margin-bottom: 22px;
-        }
-
-        .wh-card-header {
-            padding: 16px 24px;
-            border-bottom: 1px solid #edf2f7;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .wh-card-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #1a202c;
-            margin: 0;
-        }
-
-        .wh-filter-bar {
-            padding: 20px 24px;
-            border-bottom: 1px solid #edf2f7;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            align-items: flex-end;
-        }
-
-        .wh-search-wrap {
-            position: relative;
-            width: 280px;
-        }
-
-        .wh-search-icon {
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #a0aec0;
-            font-size: 14px;
-        }
-
-        .wh-search-input {
-            width: 100%;
-            padding: 8px 12px 8px 34px;
-            border: 1px solid #cbd5e0;
-            border-radius: 6px;
-            font-size: 13px;
-            color: #2d3748;
-            outline: none;
-            background: #ffffff;
-        }
-
-        .wh-search-input:focus {
-            border-color: #1a4332;
-        }
-
-        .wh-filter-group {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .wh-filter-label {
-            font-size: 12px;
-            color: #4a5568;
-            font-weight: 500;
-        }
-
-        .wh-filter-select {
-            padding: 8px 30px 8px 12px;
-            border: 1px solid #cbd5e0;
-            border-radius: 6px;
-            font-size: 13px;
-            color: #2d3748;
-            background-color: #ffffff;
-            min-width: 150px;
-            outline: none;
-            cursor: pointer;
-        }
-
-        .wh-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .wh-table th {
-            text-align: left;
-            padding: 12px 10px;
-            font-size: 12px;
-            font-weight: 600;
-            color: #4a5568;
-            border-bottom: 1px solid #edf2f7;
-            background: #ffffff;
-            white-space: nowrap;
-        }
-
-        .wh-table td {
-            padding: 12px 10px;
-            font-size: 12.5px;
-            color: #2d3748;
-            border-bottom: 1px solid #edf2f7;
-            vertical-align: middle;
-        }
-
-        .wh-table tbody tr:hover {
-            background-color: #f8fafc;
-        }
-
-        .wh-code-ir {
-            display: inline-flex;
-            align-items: center;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-left: 4px solid #1e40af;
-            border-radius: 4px;
-            padding: 3px 8px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12px;
-            font-weight: 700;
-            color: #1e3a8a;
-        }
-
-        .wh-code-pm {
-            display: inline-flex;
-            align-items: center;
-            background: #faf4e8;
-            border: 1px solid #ecdcc0;
-            border-left: 4px solid #c88a2e;
-            border-radius: 4px;
-            padding: 3px 8px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12px;
-            font-weight: 700;
-            color: #6d4d12;
-        }
-
-        .wh-code-tm {
-            display: inline-flex;
-            align-items: center;
-            background: #f1f5f1;
-            border: 1px solid #d4dfd4;
-            border-left: 4px solid #8c6d2c;
-            border-radius: 4px;
-            padding: 3px 8px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12px;
-            font-weight: 700;
-            color: #2d3748;
-            text-decoration: none;
-        }
-
-        .wh-code-pnk {
-            display: inline-flex;
-            align-items: center;
-            background: #eef6f0;
-            border: 1px solid #cde2d3;
-            border-left: 4px solid #1a4332;
-            border-radius: 4px;
-            padding: 3px 8px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12px;
-            font-weight: 700;
-            color: #1a4332;
-        }
-
-        .wh-mono-num {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 13px;
-            color: #1a202c;
-        }
-
-        .wh-status-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 9999px;
-            font-size: 12px;
-            font-weight: 500;
-            white-space: nowrap;
-        }
-
-        .wh-status-pill .dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-        }
-
-        .wh-status-pill.pending {
-            background: #fffbeb;
-            color: #b45309;
-            border: 1px solid #fef3c7;
-        }
+        .wh-page-container { width: 100%; max-width: none; margin: 0 auto; }
+        .wh-breadcrumb { font-size: 13px; color: #718096; margin-bottom: 8px; }
+        .wh-title { font-size: 24px; font-weight: 700; color: #1a202c; margin-bottom: 4px; }
+        .wh-subtitle { font-size: 14px; color: #718096; margin-bottom: 20px; }
+        .wh-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .wh-kpi-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02); }
+        .wh-kpi-label { font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 6px; }
+        .wh-kpi-val { font-size: 22px; font-weight: 800; color: #1a202c; }
+        .wh-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02); overflow: hidden; margin-bottom: 22px; }
+        .wh-card-header { padding: 16px 24px; border-bottom: 1px solid #edf2f7; display: flex; justify-content: space-between; align-items: center; }
+        .wh-card-title { font-size: 16px; font-weight: 700; color: #1a202c; margin: 0; }
+        .wh-filter-bar { padding: 20px 24px; border-bottom: 1px solid #edf2f7; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+        .wh-search-wrap { position: relative; width: 280px; }
+        .wh-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 14px; }
+        .wh-search-input { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; color: #2d3748; outline: none; background: #ffffff; }
+        .wh-search-input:focus { border-color: #1a4332; }
+        .wh-filter-group { display: flex; flex-direction: column; gap: 4px; }
+        .wh-filter-label { font-size: 12px; color: #4a5568; font-weight: 500; }
+        .wh-filter-select { padding: 8px 30px 8px 12px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; color: #2d3748; background-color: #ffffff; min-width: 150px; outline: none; cursor: pointer; }
+        .wh-table { width: 100%; border-collapse: collapse; }
+        .wh-table th { text-align: left; padding: 12px 10px; font-size: 12px; font-weight: 600; color: #4a5568; border-bottom: 1px solid #edf2f7; background: #ffffff; white-space: nowrap; }
+        .wh-table td { padding: 12px 10px; font-size: 12.5px; color: #2d3748; border-bottom: 1px solid #edf2f7; vertical-align: middle; }
+        .wh-table tbody tr:hover { background-color: #f8fafc; }
+        .wh-code-ir { display: inline-flex; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #1e40af; border-radius: 4px; padding: 3px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #1e3a8a; }
+        .wh-code-pm { display: inline-flex; align-items: center; background: #faf4e8; border: 1px solid #ecdcc0; border-left: 4px solid #c88a2e; border-radius: 4px; padding: 3px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #6d4d12; }
+        .wh-code-tm { display: inline-flex; align-items: center; background: #f1f5f1; border: 1px solid #d4dfd4; border-left: 4px solid #8c6d2c; border-radius: 4px; padding: 3px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #2d3748; text-decoration: none; }
+        .wh-code-pnk { display: inline-flex; align-items: center; background: #eef6f0; border: 1px solid #cde2d3; border-left: 4px solid #1a4332; border-radius: 4px; padding: 3px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #1a4332; }
+        .wh-mono-num { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; color: #1a202c; }
+        .wh-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+        .wh-status-pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+        .wh-status-pill.pending { background: #fffbeb; color: #b45309; border: 1px solid #fef3c7; }
         .wh-status-pill.pending .dot { background: #d97706; }
-
-        .wh-status-pill.warehouse {
-            background: #ebf5ff;
-            color: #1e40af;
-            border: 1px solid #dbeafe;
-        }
+        .wh-status-pill.warehouse { background: #ebf5ff; color: #1e40af; border: 1px solid #dbeafe; }
         .wh-status-pill.warehouse .dot { background: #2563eb; }
-
-        .wh-status-pill.received {
-            background: #f0fdf4;
-            color: #15803d;
-            border: 1px solid #dcfce7;
-        }
+        .wh-status-pill.received { background: #f0fdf4; color: #15803d; border: 1px solid #dcfce7; }
         .wh-status-pill.received .dot { background: #16a34a; }
-
-        .wh-status-pill.rejected {
-            background: #fef2f2;
-            color: #b91c1c;
-            border: 1px solid #fee2e2;
-        }
+        .wh-status-pill.rejected { background: #fef2f2; color: #b91c1c; border: 1px solid #fee2e2; }
         .wh-status-pill.rejected .dot { background: #dc2626; }
-
-        .wh-link-detail {
-            color: #2d3748;
-            font-weight: 600;
-            font-size: 13px;
-            text-decoration: none;
-            cursor: pointer;
-        }
-
-        .wh-link-detail:hover {
-            color: #1a4332;
-            text-decoration: underline;
-        }
-
-        .wh-btn-approve {
-            background: #15803d;
-            color: #ffffff;
-            border: none;
-            border-radius: 6px;
-            padding: 5px 11px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .wh-btn-approve:hover {
-            background: #166534;
-        }
-
-        .wh-btn-reject {
-            background: #ffffff;
-            color: #b91c1c;
-            border: 1px solid #fecaca;
-            border-radius: 6px;
-            padding: 4px 10px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .wh-btn-reject:hover {
-            background: #fef2f2;
-        }
-
-        .wh-footer {
-            padding: 16px 24px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 13px;
-            color: #718096;
-        }
-
-        .wh-pagination-controls {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .wh-page-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            background: #ffffff;
-            color: #4a5568;
-            text-decoration: none;
-            font-size: 13px;
-        }
-
-        .wh-page-btn.disabled {
-            opacity: 0.5;
-            pointer-events: none;
-        }
-
-        .pm-overlay {
-            position: fixed; inset: 0;
-            background: rgba(15, 23, 42, .5);
-            backdrop-filter: blur(3px);
-            z-index: 1000;
-            display: none;
-            align-items: center; justify-content: center;
-            padding: 16px;
-            overflow-y: auto;
-        }
-        .pm-overlay.open { display: flex; }
-        .pm-dialog {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            width: 100%; max-width: 560px;
-            max-height: calc(100vh - 32px);
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, .15), 0 8px 10px -6px rgba(0, 0, 0, .1);
-            margin: auto;
-            overflow: hidden;
-        }
-        .pm-dialog > form {
-            display: flex;
-            flex-direction: column;
-            max-height: calc(100vh - 32px);
-            margin: 0;
-        }
-        .pm-dialog.pm-lg { max-width: 660px; }
-        .pm-head {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 16px 22px; border-bottom: 1px solid #f1f5f9;
-            flex-shrink: 0;
-        }
-        .pm-title { font-size: 16px; font-weight: 700; color: #1e293b; margin: 0; }
-        .pm-close {
-            width: 30px; height: 30px; border: none; background: none; border-radius: 8px;
-            font-size: 18px; color: #64748b; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .pm-close:hover { background: #f1f5f9; }
-        .pm-body {
-            padding: 18px 22px;
-            overflow-y: auto;
-            flex: 1 1 auto;
-        }
-        .pm-foot {
-            display: flex; justify-content: flex-end; gap: 10px;
-            padding: 12px 22px; border-top: 1px solid #f1f5f9;
-            background: #ffffff;
-            flex-shrink: 0;
-        }
-        .pm-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-            gap: 14px;
-        }
-        .pm-grid > div { min-width: 0; }
-        .pm-grid .pm-full { grid-column: 1 / -1; min-width: 0; }
-        .pm-label { display: block; font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 5px; }
-        .pm-input {
-            width: 100%; height: 40px; padding: 0 12px;
-            border: 1px solid #cbd5e1; border-radius: 8px;
-            font-size: 13.5px; color: #0f172a; background: #ffffff;
-            box-sizing: border-box;
-            max-width: 100%;
-        }
-        textarea.pm-input {
-            height: auto;
-            min-height: 64px;
-            padding: 8px 12px;
-            line-height: 1.45;
-            resize: vertical;
-        }
-        .pm-input:focus { outline: none; border-color: #193f35; box-shadow: 0 0 0 3px rgba(25, 63, 53, .12); }
-        .pm-input[readonly] { background: #f4f2ea; font-weight: 600; cursor: not-allowed; }
-        .pm-hint { font-size: 12px; color: #64748b; margin-top: 4px; display: block; }
-        .pm-btn-cancel {
-            background: #ffffff; border: 1px solid #cbd5e1; color: #475569;
-            border-radius: 8px; padding: 8px 18px; font-size: 13px; font-weight: 500; cursor: pointer;
-        }
-        .pm-btn-primary {
-            background: #193f35; color: #ffffff; border: none;
-            border-radius: 8px; padding: 8px 20px; font-size: 13px; font-weight: 600; cursor: pointer;
-        }
+        .wh-link-detail { color: #2d3748; font-weight: 600; font-size: 13px; text-decoration: none; cursor: pointer; }
+        .wh-link-detail:hover { color: #1a4332; text-decoration: underline; }
+        .wh-btn-approve { background: #15803d; color: #ffffff; border: none; border-radius: 6px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .wh-btn-approve:hover { background: #166534; }
+        .wh-btn-reject { background: #ffffff; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .wh-btn-reject:hover { background: #fef2f2; }
+        .wh-footer { padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #718096; }
+        .wh-pagination-controls { display: flex; align-items: center; gap: 12px; }
+        .wh-page-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff; color: #4a5568; text-decoration: none; font-size: 13px; }
+        .wh-page-btn.disabled { opacity: 0.5; pointer-events: none; }
     </style>
 }
 
@@ -468,7 +76,7 @@
 }
 else
 {
-    <div class="wh-page-container">
+    <div class="wh-page-container pf-wide">
         <div class="wh-breadcrumb">
             <span style="color: #a0aec0;">BATT PPMS</span>
             <span style="margin: 0 6px; color: #cbd5e0;">/</span>
@@ -547,717 +155,448 @@ else
 
         @if (Model.ViewMode != "imports")
         {
-        <!-- Danh sách Yêu cầu nhập kho / Phiếu mua hàng -->
-        <div class="wh-card">
-            <form method="get" id="whFilterForm">
-                <input type="hidden" name="Tab" value="raw" />
-                <input type="hidden" name="ViewMode" value="requests" />
-                <input type="hidden" name="PageSize" value="@Model.PageSize" />
-                <div class="wh-filter-bar">
-                    <div class="wh-search-wrap">
-                        <i class="bi bi-search wh-search-icon"></i>
-                        <input type="text"
-                               name="SearchTerm"
-                               value="@Model.SearchTerm"
-                               class="wh-search-input"
-                               placeholder="Tìm mã PM-26xxx, PNK-26xxx, NCC..."
-                               onchange="this.form.submit()" />
-                    </div>
+            <!-- TRANG 1: Danh sách Yêu cầu nhập kho (IR-26xxx) -->
+            <div class="wh-card">
+                <form method="get" id="whFilterForm">
+                    <input type="hidden" name="Tab" value="raw" />
+                    <input type="hidden" name="ViewMode" value="requests" />
+                    <input type="hidden" name="PageSize" value="@Model.PageSize" />
+                    <div class="wh-filter-bar">
+                        <div class="wh-search-wrap">
+                            <i class="bi bi-search wh-search-icon"></i>
+                            <input type="text"
+                                   name="SearchTerm"
+                                   value="@Model.SearchTerm"
+                                   class="wh-search-input"
+                                   placeholder="Tìm mã IR-26xxx, PM-26xxx, PNK-26xxx, NCC..."
+                                   onchange="this.form.submit()" />
+                        </div>
 
-                    <div class="wh-filter-group">
-                        <label class="wh-filter-label">Trạng thái</label>
-                        <select name="StatusFilter" class="wh-filter-select" onchange="this.form.submit()">
-                            <option value="all" selected="@(string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "all")">Tất cả</option>
-                            <option value="pending" selected="@(Model.StatusFilter == "pending")">Chờ nhập kho</option>
-                            <option value="wait_manager" selected="@(Model.StatusFilter == "wait_manager")">Chờ duyệt PNK</option>
-                            <option value="received" selected="@(Model.StatusFilter == "received")">Đã nhập kho</option>
-                        </select>
-                    </div>
+                        <div class="wh-filter-group">
+                            <label class="wh-filter-label">Trạng thái</label>
+                            <select name="StatusFilter" class="wh-filter-select" onchange="this.form.submit()">
+                                <option value="all" selected="@(string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "all")">Tất cả</option>
+                                <option value="pending" selected="@(Model.StatusFilter == "pending")">Chờ nhập kho</option>
+                                <option value="wait_manager" selected="@(Model.StatusFilter == "wait_manager")">Chờ duyệt PNK</option>
+                                <option value="received" selected="@(Model.StatusFilter == "received")">Đã nhập kho</option>
+                            </select>
+                        </div>
 
-                    <div class="wh-filter-group">
-                        <label class="wh-filter-label">Nhà cung cấp</label>
-                        <select name="SupplierFilter" class="wh-filter-select" onchange="this.form.submit()">
-                            <option value="" selected="@(!Model.SupplierFilter.HasValue)">Tất cả</option>
-                            @foreach (var s in Model.Suppliers)
-                            {
-                                <option value="@s.SupplierId" selected="@(Model.SupplierFilter == s.SupplierId)">@s.Name</option>
-                            }
-                        </select>
-                    </div>
+                        <div class="wh-filter-group">
+                            <label class="wh-filter-label">Nhà cung cấp</label>
+                            <select name="SupplierFilter" class="wh-filter-select" onchange="this.form.submit()">
+                                <option value="" selected="@(!Model.SupplierFilter.HasValue)">Tất cả</option>
+                                @foreach (var s in Model.Suppliers)
+                                {
+                                    <option value="@s.SupplierId" selected="@(Model.SupplierFilter == s.SupplierId)">@s.Name</option>
+                                }
+                            </select>
+                        </div>
 
-                    <div class="wh-filter-group">
-                        <label class="wh-filter-label">Ngày</label>
-                        <select name="DateFilter" class="wh-filter-select" onchange="this.form.submit()">
-                            <option value="all" selected="@(string.IsNullOrEmpty(Model.DateFilter) || Model.DateFilter == "all")">Tất cả</option>
-                            <option value="today" selected="@(Model.DateFilter == "today")">Hôm nay</option>
-                            <option value="week" selected="@(Model.DateFilter == "week")">Tuần này</option>
-                            <option value="month" selected="@(Model.DateFilter == "month")">Tháng này</option>
-                        </select>
+                        <div class="wh-filter-group">
+                            <label class="wh-filter-label">Ngày</label>
+                            <select name="DateFilter" class="wh-filter-select" onchange="this.form.submit()">
+                                <option value="all" selected="@(string.IsNullOrEmpty(Model.DateFilter) || Model.DateFilter == "all")">Tất cả</option>
+                                <option value="today" selected="@(Model.DateFilter == "today")">Hôm nay</option>
+                                <option value="week" selected="@(Model.DateFilter == "week")">Tuần này</option>
+                                <option value="month" selected="@(Model.DateFilter == "month")">Tháng này</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
-            </form>
+                </form>
 
-            <div class="table-responsive">
-                <table class="wh-table">
-                    <thead>
-                        <tr>
-                            <th>Mã yêu cầu nhập kho (IR)</th>
-                            <th>Thuộc PO</th>
-                            <th>Yêu cầu thu mua</th>
-                            <th>Phiếu nhập kho</th>
-                            <th>Nhà cung cấp</th>
-                            <th>KL giao / Cân thực tế</th>
-                            <th>Giá mua thực tế</th>
-                            <th>Thành tiền</th>
-                            <th>Người tạo</th>
-                            <th>Thời điểm tạo</th>
-                            <th>Trạng thái</th>
-                            <th>Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (!Model.Receipts.Any())
-                        {
+                <div class="table-responsive">
+                    <table class="wh-table">
+                        <thead>
                             <tr>
-                                <td colspan="12" style="text-align: center; padding: 48px 20px; color: #a0aec0;">
-                                    Chưa có yêu cầu nhập kho nào phù hợp với bộ lọc.
-                                </td>
+                                <th>Mã yêu cầu nhập kho (IR)</th>
+                                <th>Thuộc PO</th>
+                                <th>Yêu cầu thu mua</th>
+                                <th>Phiếu nhập kho</th>
+                                <th>Nhà cung cấp</th>
+                                <th>KL giao / Cân thực tế</th>
+                                <th>Giá mua thực tế</th>
+                                <th>Thành tiền</th>
+                                <th>Người tạo</th>
+                                <th>Thời điểm tạo</th>
+                                <th>Trạng thái</th>
+                                <th>Thao tác</th>
                             </tr>
-                        }
-                        else
-                        {
-                            @foreach (var r in Model.Receipts)
+                        </thead>
+                        <tbody>
+                            @if (!Model.Receipts.Any())
                             {
                                 <tr>
-                                    <td>
-                                        <span class="wh-code-ir">@r.RequestCode</span>
-                                        @if (!string.IsNullOrWhiteSpace(r.LicensePlate))
-                                        {
-                                            <div style="font-size: 11px; color: #1e40af; margin-top: 3px; font-weight: 600;">
-                                                <i class="bi bi-truck"></i> @r.LicensePlate · @r.DriverName
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(r.DeliveryTime))
-                                            {
-                                                <div style="font-size: 11px; color: #64748b;">Giao: @r.DeliveryTime</div>
-                                            }
-                                        }
-                                    </td>
-                                    <td>
-                                        <span class="wh-code-pm">@r.ReceiptCode</span>
-                                    </td>
-                                    <td>
-                                        <span class="wh-code-tm">@r.InvoiceCode</span>
-                                    </td>
-                                    <td>
-                                        @if (!string.IsNullOrEmpty(r.ImportCode))
-                                        {
-                                            <a href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", SearchTerm = r.ImportCode })"
-                                               class="wh-code-pnk"
-                                               style="text-decoration: none; gap: 4px;"
-                                               title="Xem Phiếu nhập kho @r.ImportCode">
-                                                <span>@r.ImportCode</span>
-                                                <i class="bi bi-box-arrow-up-right" style="font-size: 10px;"></i>
-                                            </a>
-                                        }
-                                        else
-                                        {
-                                            <span style="color: #94a3b8; font-size: 12px;">Chưa lập</span>
-                                        }
-                                    </td>
-                                    <td style="font-weight: 600;">@r.SupplierName</td>
-                                    <td>
-                                        @if (r.ImportedQuantity.HasValue)
-                                        {
-                                            <span class="wh-mono-num" style="color: #15803d; font-weight: 700;">@r.ImportedQuantity.Value.ToString("N0", viCulture) kg</span>
-                                            <div style="font-size: 11px; color: #166534;">Đã cân thực tế tại kho</div>
-                                        }
-                                        else
-                                        {
-                                            <span class="wh-mono-num">@r.WeighedQuantity.ToString("N0", viCulture) kg</span>
-                                            <div style="font-size: 11px; color: #64748b;">KL giao trên IR (chưa cân kho)</div>
-                                        }
-                                    </td>
-                                    <td>
-                                        <span class="wh-mono-num">@r.DisplayPrice.ToString("N0", viCulture) VNĐ</span>
-                                    </td>
-                                    <td>
-                                        <span class="wh-mono-num" style="font-weight: 700;">@r.TotalAmount.ToString("N0", viCulture) VNĐ</span>
-                                    </td>
-                                    <td>@r.CreatedByName</td>
-                                    <td style="color: #64748b; font-size: 12px;">@r.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
-                                    <td>
-                                        <span class="wh-status-pill @r.StatusType">
-                                            <span class="dot"></span>
-                                            <span>@r.StatusText</span>
-                                        </span>
-                                        @if (!string.IsNullOrWhiteSpace(r.RejectionReason))
-                                        {
-                                            <div style="font-size: 11.5px; color: #b91c1c; margin-top: 4px; max-width: 240px;">
-                                                <strong>Lý do từ chối:</strong> @r.RejectionReason
-                                            </div>
-                                        }
-                                    </td>
-                                    <td style="white-space: nowrap;">
-                                        <div style="display: inline-flex; align-items: center; gap: 6px;">
-                                            <a href="javascript:void(0)"
-                                               class="wh-link-detail receipt-detail-trigger"
-                                               data-id="@r.InboundRequestId"
-                                               data-code="@r.RequestCode"
-                                               data-po-code="@r.ReceiptCode"
-                                               data-import-id="@(r.ImportId?.ToString() ?? "")"
-                                               data-import-code="@(r.ImportCode ?? "Chưa lập")"
-                                               data-supplier="@r.SupplierName"
-                                               data-qty="@r.DisplayQuantity.ToString("N0", viCulture)"
-                                               data-qty-label="@(r.ImportedQuantity.HasValue ? "Khối lượng cân thực tế (tại kho)" : "Khối lượng giao (trên IR)")"
-                                               data-price="@r.DisplayPrice.ToString("N0", viCulture)"
-                                               data-total="@r.TotalAmount.ToString("N0", viCulture)"
-                                               data-by="@r.CreatedByName"
-                                               data-at="@r.CreatedAt.ToString("HH:mm dd/MM/yyyy")"
-                                               data-status="@r.StatusText"
-                                               data-raw-status="@r.Status"
-                                               data-rejection="@(r.RejectionReason ?? "")"
-                                               data-license-plate="@(r.LicensePlate ?? "")"
-                                               data-driver-name="@(r.DriverName ?? "")"
-                                               data-delivery-time="@(r.DeliveryTime ?? "")"
-                                               data-scale="@r.ScalePhotoPath"
-                                               data-invoice="@r.InvoicePhotoPath"
-                                               title="Đối chiếu & xem chi tiết yêu cầu nhập kho @r.RequestCode"
-                                               style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #1e293b; font-size: 15px;">
-                                                <i class="bi bi-eye"></i>
-                                            </a>
-
-                                            @if (Model.CanWarehouseConfirm && (r.Status == "WaitWarehouse" || r.Status == "Pending" || r.Status == "ImportRejected"))
-                                            {
-                                                <button type="button" class="wh-btn-approve" style="background: #1a4332;"
-                                                        onclick="openCreateImportModal(@r.InboundRequestId)">
-                                                    @(r.Status == "ImportRejected" ? "Lập lại PNK" : "Lập PNK")
-                                                </button>
-                                            }
-                                        </div>
+                                    <td colspan="12" style="text-align: center; padding: 48px 20px; color: #a0aec0;">
+                                        Chưa có yêu cầu nhập kho nào phù hợp với bộ lọc.
                                     </td>
                                 </tr>
                             }
-                        }
-                    </tbody>
-                </table>
-            </div>
+                            else
+                            {
+                                @foreach (var r in Model.Receipts)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="wh-code-ir">@r.RequestCode</span>
+                                            @if (!string.IsNullOrWhiteSpace(r.LicensePlate))
+                                            {
+                                                <div style="font-size: 11px; color: #1e40af; margin-top: 3px; font-weight: 600;">
+                                                    <i class="bi bi-truck"></i> @r.LicensePlate · @r.DriverName
+                                                </div>
+                                                @if (!string.IsNullOrWhiteSpace(r.DeliveryTime))
+                                                {
+                                                    <div style="font-size: 11px; color: #64748b;">Giao: @r.DeliveryTime</div>
+                                                }
+                                            }
+                                        </td>
+                                        <td><span class="wh-code-pm">@r.ReceiptCode</span></td>
+                                        <td><span class="wh-code-tm">@r.InvoiceCode</span></td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(r.ImportCode))
+                                            {
+                                                <a href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", SearchTerm = r.ImportCode })"
+                                                   class="wh-code-pnk"
+                                                   style="text-decoration: none; gap: 4px;"
+                                                   title="Xem Phiếu nhập kho @r.ImportCode">
+                                                    <span>@r.ImportCode</span>
+                                                    <i class="bi bi-box-arrow-up-right" style="font-size: 10px;"></i>
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                <span style="color: #94a3b8; font-size: 12px;">Chưa lập</span>
+                                            }
+                                        </td>
+                                        <td style="font-weight: 600;">@r.SupplierName</td>
+                                        <td>
+                                            @if (r.ImportedQuantity.HasValue)
+                                            {
+                                                <span class="wh-mono-num" style="color: #15803d; font-weight: 700;">@r.ImportedQuantity.Value.ToString("N0", viCulture) kg</span>
+                                                <div style="font-size: 11px; color: #166534;">Đã cân thực tế tại kho</div>
+                                            }
+                                            else
+                                            {
+                                                <span class="wh-mono-num">@r.WeighedQuantity.ToString("N0", viCulture) kg</span>
+                                                <div style="font-size: 11px; color: #64748b;">KL giao trên IR (chưa cân kho)</div>
+                                            }
+                                        </td>
+                                        <td><span class="wh-mono-num">@r.DisplayPrice.ToString("N0", viCulture) VNĐ</span></td>
+                                        <td><span class="wh-mono-num" style="font-weight: 700;">@r.TotalAmount.ToString("N0", viCulture) VNĐ</span></td>
+                                        <td>@r.CreatedByName</td>
+                                        <td style="color: #64748b; font-size: 12px;">@r.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
+                                        <td>
+                                            <span class="wh-status-pill @r.StatusType">
+                                                <span class="dot"></span>
+                                                <span>@r.StatusText</span>
+                                            </span>
+                                            @if (!string.IsNullOrWhiteSpace(r.RejectionReason))
+                                            {
+                                                <div style="font-size: 11.5px; color: #b91c1c; margin-top: 4px; max-width: 240px;">
+                                                    <strong>Lý do từ chối:</strong> @r.RejectionReason
+                                                </div>
+                                            }
+                                        </td>
+                                        <td style="white-space: nowrap;">
+                                            <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                                <a href="javascript:void(0)"
+                                                   class="wh-link-detail receipt-detail-trigger"
+                                                   data-id="@r.InboundRequestId"
+                                                   data-code="@r.RequestCode"
+                                                   data-po-code="@r.ReceiptCode"
+                                                   data-import-id="@(r.ImportId?.ToString() ?? "")"
+                                                   data-import-code="@(r.ImportCode ?? "Chưa lập")"
+                                                   data-supplier="@r.SupplierName"
+                                                   data-qty="@r.DisplayQuantity.ToString("N0", viCulture)"
+                                                   data-qty-label="@(r.ImportedQuantity.HasValue ? "Khối lượng cân thực tế (tại kho)" : "Khối lượng giao (trên IR)")"
+                                                   data-price="@r.DisplayPrice.ToString("N0", viCulture)"
+                                                   data-total="@r.TotalAmount.ToString("N0", viCulture)"
+                                                   data-by="@r.CreatedByName"
+                                                   data-at="@r.CreatedAt.ToString("HH:mm dd/MM/yyyy")"
+                                                   data-status="@r.StatusText"
+                                                   data-raw-status="@r.Status"
+                                                   data-rejection="@(r.RejectionReason ?? "")"
+                                                   data-license-plate="@(r.LicensePlate ?? "")"
+                                                   data-driver-name="@(r.DriverName ?? "")"
+                                                   data-delivery-time="@(r.DeliveryTime ?? "")"
+                                                   data-scale="@r.ScalePhotoPath"
+                                                   data-invoice="@r.InvoicePhotoPath"
+                                                   title="Đối chiếu & xem chi tiết yêu cầu nhập kho @r.RequestCode"
+                                                   style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #1e293b; font-size: 15px;">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
 
-            <div class="wh-footer">
-                <div>
-                    Hiển thị @Model.DisplayFrom–@Model.DisplayTo trong @Model.TotalItems kết quả
+                                                @if (Model.CanWarehouseConfirm && (r.Status == "WaitWarehouse" || r.Status == "Pending" || r.Status == "ImportRejected"))
+                                                {
+                                                    <button type="button" class="wh-btn-approve" style="background: #1a4332;"
+                                                            onclick="openCreateImportModal(@r.InboundRequestId)">
+                                                        @(r.Status == "ImportRejected" ? "Lập lại PNK" : "Lập PNK")
+                                                    </button>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
                 </div>
 
-                <div class="wh-pagination-controls">
-                    <span>Số dòng</span>
-                    <select class="wh-filter-select" style="min-width: 70px; padding: 6px 24px 6px 10px;" onchange="changeWhPageSize(this.value)">
-                        <option value="10" selected="@(Model.PageSize == 10)">10</option>
-                        <option value="20" selected="@(Model.PageSize == 20)">20</option>
-                        <option value="50" selected="@(Model.PageSize == 50)">50</option>
-                    </select>
-
-                    <a class="wh-page-btn @(Model.CurrentPage <= 1 ? "disabled" : "")"
-                       href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "requests", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage - 1 })">
-                        <i class="bi bi-arrow-left"></i>
-                    </a>
-
-                    <span>Trang @Model.CurrentPage / @Model.TotalPages</span>
-
-                    <a class="wh-page-btn @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")"
-                       href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "requests", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage + 1 })">
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
+                <div class="wh-footer">
+                    <div>Hiển thị @Model.DisplayFrom–@Model.DisplayTo trong @Model.TotalItems kết quả</div>
+                    <div class="wh-pagination-controls">
+                        <span>Số dòng</span>
+                        <select class="wh-filter-select" style="min-width: 70px; padding: 6px 24px 6px 10px;" onchange="changeWhPageSize(this.value)">
+                            <option value="10" selected="@(Model.PageSize == 10)">10</option>
+                            <option value="20" selected="@(Model.PageSize == 20)">20</option>
+                            <option value="50" selected="@(Model.PageSize == 50)">50</option>
+                        </select>
+                        <a class="wh-page-btn @(Model.CurrentPage <= 1 ? "disabled" : "")"
+                           href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "requests", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage - 1 })">
+                            <i class="bi bi-arrow-left"></i>
+                        </a>
+                        <span>Trang @Model.CurrentPage / @Model.TotalPages</span>
+                        <a class="wh-page-btn @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")"
+                           href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "requests", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage + 1 })">
+                            <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
-        </div>
         }
         else
         {
-        <!-- TRANG 2: Danh sách Phiếu nhập kho nguyên liệu (PNK-26xxx) -->
-        <div class="wh-card">
-            <div class="wh-card-header">
-                <div>
-                    <h2 class="wh-card-title">Phiếu nhập kho nguyên liệu (PNK-26xxx)</h2>
-                    <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
-                        Danh sách phiếu nhập kho được Thủ kho lập sau khi đối chiếu IR — gửi Manager phê duyệt để cộng tồn kho và báo kết quả về cho Nhân viên thu mua.
+            <!-- TRANG 2: Danh sách Phiếu nhập kho nguyên liệu (PNK-26xxx) -->
+            <div class="wh-card">
+                <div class="wh-card-header">
+                    <div>
+                        <h2 class="wh-card-title">Phiếu nhập kho nguyên liệu (PNK-26xxx)</h2>
+                        <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
+                            Danh sách phiếu nhập kho được Thủ kho lập sau khi đối chiếu IR — gửi Manager phê duyệt để cộng tồn kho và báo kết quả về cho Nhân viên thu mua.
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <form method="get" id="whImportFilterForm">
-                <input type="hidden" name="Tab" value="raw" />
-                <input type="hidden" name="ViewMode" value="imports" />
-                <input type="hidden" name="PageSize" value="@Model.PageSize" />
-                <div class="wh-filter-bar">
-                    <div class="wh-search-wrap">
-                        <i class="bi bi-search wh-search-icon"></i>
-                        <input type="text"
-                               name="SearchTerm"
-                               value="@Model.SearchTerm"
-                               class="wh-search-input"
-                               placeholder="Tìm mã PNK-26xxx, PM-26xxx, NCC..."
-                               onchange="this.form.submit()" />
+                <form method="get" id="whImportFilterForm">
+                    <input type="hidden" name="Tab" value="raw" />
+                    <input type="hidden" name="ViewMode" value="imports" />
+                    <input type="hidden" name="PageSize" value="@Model.PageSize" />
+                    <div class="wh-filter-bar">
+                        <div class="wh-search-wrap">
+                            <i class="bi bi-search wh-search-icon"></i>
+                            <input type="text"
+                                   name="SearchTerm"
+                                   value="@Model.SearchTerm"
+                                   class="wh-search-input"
+                                   placeholder="Tìm mã PNK-26xxx, IR-26xxx, PM-26xxx, NCC..."
+                                   onchange="this.form.submit()" />
+                        </div>
+
+                        <div class="wh-filter-group">
+                            <label class="wh-filter-label">Trạng thái</label>
+                            <select name="StatusFilter" class="wh-filter-select" onchange="this.form.submit()">
+                                <option value="all" selected="@(string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "all")">Tất cả</option>
+                                <option value="pending" selected="@(Model.StatusFilter == "pending" || Model.StatusFilter == "wait_manager")">Chờ duyệt</option>
+                                <option value="received" selected="@(Model.StatusFilter == "received" || Model.StatusFilter == "approved")">Đã duyệt</option>
+                                <option value="rejected" selected="@(Model.StatusFilter == "rejected")">Từ chối PNK</option>
+                            </select>
+                        </div>
+
+                        <div class="wh-filter-group">
+                            <label class="wh-filter-label">Nhà cung cấp</label>
+                            <select name="SupplierFilter" class="wh-filter-select" onchange="this.form.submit()">
+                                <option value="" selected="@(!Model.SupplierFilter.HasValue)">Tất cả</option>
+                                @foreach (var s in Model.Suppliers)
+                                {
+                                    <option value="@s.SupplierId" selected="@(Model.SupplierFilter == s.SupplierId)">@s.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="wh-filter-group">
+                            <label class="wh-filter-label">Ngày</label>
+                            <select name="DateFilter" class="wh-filter-select" onchange="this.form.submit()">
+                                <option value="all" selected="@(string.IsNullOrEmpty(Model.DateFilter) || Model.DateFilter == "all")">Tất cả</option>
+                                <option value="today" selected="@(Model.DateFilter == "today")">Hôm nay</option>
+                                <option value="week" selected="@(Model.DateFilter == "week")">Tuần này</option>
+                                <option value="month" selected="@(Model.DateFilter == "month")">Tháng này</option>
+                            </select>
+                        </div>
                     </div>
+                </form>
 
-                    <div class="wh-filter-group">
-                        <label class="wh-filter-label">Trạng thái</label>
-                        <select name="StatusFilter" class="wh-filter-select" onchange="this.form.submit()">
-                            <option value="all" selected="@(string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "all")">Tất cả</option>
-                            <option value="pending" selected="@(Model.StatusFilter == "pending" || Model.StatusFilter == "wait_manager")">Chờ duyệt</option>
-                            <option value="received" selected="@(Model.StatusFilter == "received" || Model.StatusFilter == "approved")">Đã duyệt</option>
-                            <option value="rejected" selected="@(Model.StatusFilter == "rejected")">Từ chối PNK</option>
-                        </select>
-                    </div>
-
-                    <div class="wh-filter-group">
-                        <label class="wh-filter-label">Nhà cung cấp</label>
-                        <select name="SupplierFilter" class="wh-filter-select" onchange="this.form.submit()">
-                            <option value="" selected="@(!Model.SupplierFilter.HasValue)">Tất cả</option>
-                            @foreach (var s in Model.Suppliers)
-                            {
-                                <option value="@s.SupplierId" selected="@(Model.SupplierFilter == s.SupplierId)">@s.Name</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="wh-filter-group">
-                        <label class="wh-filter-label">Ngày</label>
-                        <select name="DateFilter" class="wh-filter-select" onchange="this.form.submit()">
-                            <option value="all" selected="@(string.IsNullOrEmpty(Model.DateFilter) || Model.DateFilter == "all")">Tất cả</option>
-                            <option value="today" selected="@(Model.DateFilter == "today")">Hôm nay</option>
-                            <option value="week" selected="@(Model.DateFilter == "week")">Tuần này</option>
-                            <option value="month" selected="@(Model.DateFilter == "month")">Tháng này</option>
-                        </select>
-                    </div>
-                </div>
-            </form>
-
-            <div class="table-responsive">
-                <table class="wh-table">
-                    <thead>
-                        <tr>
-                            <th>Mã phiếu nhập kho</th>
-                            <th>Từ IR / Thuộc PO</th>
-                            <th>Nhà cung cấp</th>
-                            <th>Nguyên liệu</th>
-                            <th>Khối lượng cân thực tế</th>
-                            <th>Đơn giá</th>
-                            <th>Thành tiền</th>
-                            <th>Thủ kho lập</th>
-                            <th>Thời gian lập</th>
-                            <th>Trạng thái / Lý do</th>
-                            <th>Người duyệt</th>
-                            <th>Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (!Model.ImportTickets.Any())
-                        {
+                <div class="table-responsive">
+                    <table class="wh-table">
+                        <thead>
                             <tr>
-                                <td colspan="12" style="text-align: center; padding: 36px 20px; color: #a0aec0;">
-                                    Chưa có phiếu nhập kho nguyên liệu nào phù hợp với bộ lọc.
-                                </td>
+                                <th>Mã phiếu nhập kho</th>
+                                <th>Từ IR / Thuộc PO</th>
+                                <th>Nhà cung cấp</th>
+                                <th>Nguyên liệu</th>
+                                <th>Khối lượng cân thực tế</th>
+                                <th>Đơn giá</th>
+                                <th>Thành tiền</th>
+                                <th>Thủ kho lập</th>
+                                <th>Thời gian lập</th>
+                                <th>Trạng thái / Lý do</th>
+                                <th>Người duyệt</th>
+                                <th>Thao tác</th>
                             </tr>
-                        }
-                        else
-                        {
-                            @foreach (var imp in Model.ImportTickets)
+                        </thead>
+                        <tbody>
+                            @if (!Model.ImportTickets.Any())
                             {
-                                var isHighlighted = !string.IsNullOrWhiteSpace(Model.SearchTerm) &&
-                                                    string.Equals(Model.SearchTerm.Trim(), imp.ImportCode, StringComparison.OrdinalIgnoreCase);
-                                <tr style="@(isHighlighted ? "background: #f0fdf4;" : "")">
-                                    <td>
-                                        <a href="/Inventory/ImportDetail?id=@imp.ImportId"
-                                           class="wh-code-pnk"
-                                           style="text-decoration: none; gap: 4px;"
-                                           title="Mở trang Xem &amp; In phiếu nhập kho @imp.ImportCode">
-                                            <span>@imp.ImportCode</span>
-                                            <i class="bi bi-printer" style="font-size: 11px;"></i>
-                                        </a>
-                                    </td>
-                                    <td>
-                                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                            @if (imp.RequestCode != "—")
-                                            {
-                                                <span class="wh-code-ir">@imp.RequestCode</span>
-                                            }
-                                            @if (imp.ReceiptCode != "—")
-                                            {
-                                                <span class="wh-code-pm">@imp.ReceiptCode</span>
-                                            }
-                                            @if (imp.RequestCode == "—" && imp.ReceiptCode == "—")
-                                            {
-                                                <span style="color: #94a3b8;">—</span>
-                                            }
-                                        </div>
-                                    </td>
-                                    <td style="font-weight: 600;">@imp.SupplierName</td>
-                                    <td>@imp.MaterialName</td>
-                                    <td><span class="wh-mono-num">@imp.Quantity.ToString("N0", viCulture) kg</span></td>
-                                    <td><span class="wh-mono-num">@imp.UnitPrice.ToString("N0", viCulture) VNĐ</span></td>
-                                    <td><span class="wh-mono-num" style="font-weight: 700;">@imp.TotalAmount.ToString("N0", viCulture) VNĐ</span></td>
-                                    <td>@imp.ImportedByName</td>
-                                    <td style="color: #64748b; font-size: 12px;">@imp.ImportDate.ToString("HH:mm dd/MM/yyyy")</td>
-                                    <td>
-                                        <span class="wh-status-pill @imp.StatusType">
-                                            <span class="dot"></span>
-                                            <span>@imp.StatusText</span>
-                                        </span>
-                                        @if (imp.Status == "Rejected" && !string.IsNullOrWhiteSpace(imp.Note))
-                                        {
-                                            <div style="font-size: 11.5px; color: #b91c1c; margin-top: 4px; max-width: 240px;">
-                                                @imp.Note
-                                            </div>
-                                        }
-                                    </td>
-                                    <td>@(string.IsNullOrWhiteSpace(imp.ApprovedByName) ? "—" : imp.ApprovedByName)</td>
-                                    <td style="white-space: nowrap;">
-                                        <div style="display: inline-flex; align-items: center; gap: 6px;">
-                                            <a href="javascript:void(0)"
-                                               class="wh-link-detail receipt-detail-trigger"
-                                               data-id="@(imp.ReceiptId ?? 0)"
-                                               data-code="@imp.ImportCode"
-                                               data-import-id="@imp.ImportId"
-                                               data-import-code="@imp.ImportCode"
-                                               data-supplier="@imp.SupplierName"
-                                               data-qty="@imp.Quantity.ToString("N0", viCulture)"
-                                               data-qty-label="Khối lượng cân thực tế (tại kho)"
-                                               data-price="@imp.UnitPrice.ToString("N0", viCulture)"
-                                               data-total="@imp.TotalAmount.ToString("N0", viCulture)"
-                                               data-by="@imp.ImportedByName"
-                                               data-at="@imp.ImportDate.ToString("HH:mm dd/MM/yyyy")"
-                                               data-status="@imp.StatusText"
-                                               data-raw-status="@imp.Status"
-                                               data-rejection="@(imp.RejectionReason ?? "")"
-                                               data-license-plate="@(imp.LicensePlate ?? "")"
-                                               data-driver-name="@(imp.DriverName ?? "")"
-                                               data-delivery-time="@(imp.DeliveryTime ?? "")"
-                                               data-scale="@(imp.ScalePhotoPath ?? "")"
-                                               data-invoice="@(imp.InvoicePhotoPath ?? "")"
-                                               data-from-pnk="true"
-                                               title="Xem nhanh ảnh &amp; thông tin @imp.ImportCode"
-                                               style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #1e293b; font-size: 15px;">
-                                                <i class="bi bi-eye"></i>
-                                            </a>
-
-                                            <a href="/Inventory/ImportDetail?id=@imp.ImportId"
-                                               title="Xem bản in A4 &amp; In phiếu nhập kho @imp.ImportCode"
-                                               style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #cde2d3; background: #eef6f0; color: #1a4332; font-size: 15px; text-decoration: none;">
-                                                <i class="bi bi-printer"></i>
-                                            </a>
-
-                                            @if (Model.CanManagerApprove && imp.Status == "Pending")
-                                            {
-                                                <form method="post" asp-page-handler="ApproveImport" style="margin: 0;">
-                                                    <input type="hidden" name="importId" value="@imp.ImportId" />
-                                                    <input type="hidden" name="ViewMode" value="imports" />
-                                                    <button type="submit" class="wh-btn-approve">Duyệt</button>
-                                                </form>
-                                                <button type="button" class="wh-btn-reject"
-                                                        onclick="openRejectImportModal('@imp.ImportId', '@(imp.ReceiptId?.ToString() ?? "")', '@imp.ImportCode')">
-                                                    Từ chối
-                                                </button>
-                                            }
-                                        </div>
+                                <tr>
+                                    <td colspan="12" style="text-align: center; padding: 36px 20px; color: #a0aec0;">
+                                        Chưa có phiếu nhập kho nguyên liệu nào phù hợp với bộ lọc.
                                     </td>
                                 </tr>
                             }
-                        }
-                    </tbody>
-                </table>
-            </div>
+                            else
+                            {
+                                @foreach (var imp in Model.ImportTickets)
+                                {
+                                    var isHighlighted = !string.IsNullOrWhiteSpace(Model.SearchTerm) &&
+                                                        string.Equals(Model.SearchTerm.Trim(), imp.ImportCode, StringComparison.OrdinalIgnoreCase);
+                                    <tr style="@(isHighlighted ? "background: #f0fdf4;" : "")">
+                                        <td>
+                                            <a href="/Inventory/ImportDetail?id=@imp.ImportId"
+                                               class="wh-code-pnk"
+                                               style="text-decoration: none; gap: 4px;"
+                                               title="Mở trang Xem &amp; In phiếu nhập kho @imp.ImportCode">
+                                                <span>@imp.ImportCode</span>
+                                                <i class="bi bi-printer" style="font-size: 11px;"></i>
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                                @if (imp.RequestCode != "—")
+                                                {
+                                                    <span class="wh-code-ir">@imp.RequestCode</span>
+                                                }
+                                                @if (imp.ReceiptCode != "—")
+                                                {
+                                                    <span class="wh-code-pm">@imp.ReceiptCode</span>
+                                                }
+                                                @if (imp.RequestCode == "—" && imp.ReceiptCode == "—")
+                                                {
+                                                    <span style="color: #94a3b8;">—</span>
+                                                }
+                                            </div>
+                                        </td>
+                                        <td style="font-weight: 600;">@imp.SupplierName</td>
+                                        <td>@imp.MaterialName</td>
+                                        <td><span class="wh-mono-num">@imp.Quantity.ToString("N0", viCulture) kg</span></td>
+                                        <td><span class="wh-mono-num">@imp.UnitPrice.ToString("N0", viCulture) VNĐ</span></td>
+                                        <td><span class="wh-mono-num" style="font-weight: 700;">@imp.TotalAmount.ToString("N0", viCulture) VNĐ</span></td>
+                                        <td>@imp.ImportedByName</td>
+                                        <td style="color: #64748b; font-size: 12px;">@imp.ImportDate.ToString("HH:mm dd/MM/yyyy")</td>
+                                        <td>
+                                            <span class="wh-status-pill @imp.StatusType">
+                                                <span class="dot"></span>
+                                                <span>@imp.StatusText</span>
+                                            </span>
+                                            @if (imp.Status == "Rejected" && !string.IsNullOrWhiteSpace(imp.Note))
+                                            {
+                                                <div style="font-size: 11.5px; color: #b91c1c; margin-top: 4px; max-width: 240px;">
+                                                    @imp.Note
+                                                </div>
+                                            }
+                                        </td>
+                                        <td>@(string.IsNullOrWhiteSpace(imp.ApprovedByName) ? "—" : imp.ApprovedByName)</td>
+                                        <td style="white-space: nowrap;">
+                                            <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                                <a href="javascript:void(0)"
+                                                   class="wh-link-detail receipt-detail-trigger"
+                                                   data-id="@(imp.InboundRequestId ?? imp.ReceiptId ?? 0)"
+                                                   data-code="@imp.ImportCode"
+                                                   data-import-id="@imp.ImportId"
+                                                   data-import-code="@imp.ImportCode"
+                                                   data-supplier="@imp.SupplierName"
+                                                   data-qty="@imp.Quantity.ToString("N0", viCulture)"
+                                                   data-qty-label="Khối lượng cân thực tế (tại kho)"
+                                                   data-price="@imp.UnitPrice.ToString("N0", viCulture)"
+                                                   data-total="@imp.TotalAmount.ToString("N0", viCulture)"
+                                                   data-by="@imp.ImportedByName"
+                                                   data-at="@imp.ImportDate.ToString("HH:mm dd/MM/yyyy")"
+                                                   data-status="@imp.StatusText"
+                                                   data-raw-status="@imp.Status"
+                                                   data-rejection="@(imp.RejectionReason ?? "")"
+                                                   data-license-plate="@(imp.LicensePlate ?? "")"
+                                                   data-driver-name="@(imp.DriverName ?? "")"
+                                                   data-delivery-time="@(imp.DeliveryTime ?? "")"
+                                                   data-scale="@(imp.ScalePhotoPath ?? "")"
+                                                   data-invoice="@(imp.InvoicePhotoPath ?? "")"
+                                                   data-from-pnk="true"
+                                                   title="Xem nhanh ảnh &amp; thông tin @imp.ImportCode"
+                                                   style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #1e293b; font-size: 15px;">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
 
-            <div class="wh-footer">
-                <div>
-                    Hiển thị @Model.DisplayFrom–@Model.DisplayTo trong @Model.TotalItems kết quả
+                                                <a href="/Inventory/ImportDetail?id=@imp.ImportId"
+                                                   title="Xem bản in A4 &amp; In phiếu nhập kho @imp.ImportCode"
+                                                   style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #cde2d3; background: #eef6f0; color: #1a4332; font-size: 15px; text-decoration: none;">
+                                                    <i class="bi bi-printer"></i>
+                                                </a>
+
+                                                @if (Model.CanManagerApprove && imp.Status == "Pending")
+                                                {
+                                                    <form method="post" asp-page-handler="ApproveImport" style="margin: 0;">
+                                                        <input type="hidden" name="importId" value="@imp.ImportId" />
+                                                        <input type="hidden" name="ViewMode" value="imports" />
+                                                        <button type="submit" class="wh-btn-approve">Duyệt</button>
+                                                    </form>
+                                                    <button type="button" class="wh-btn-reject"
+                                                            onclick="openRejectImportModal('@imp.ImportId', '@(imp.ReceiptId?.ToString() ?? "")', '@imp.ImportCode')">
+                                                        Từ chối
+                                                    </button>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
                 </div>
 
-                <div class="wh-pagination-controls">
-                    <span>Số dòng</span>
-                    <select class="wh-filter-select" style="min-width: 70px; padding: 6px 24px 6px 10px;" onchange="changeWhPageSize(this.value)">
-                        <option value="10" selected="@(Model.PageSize == 10)">10</option>
-                        <option value="20" selected="@(Model.PageSize == 20)">20</option>
-                        <option value="50" selected="@(Model.PageSize == 50)">50</option>
-                    </select>
-
-                    <a class="wh-page-btn @(Model.CurrentPage <= 1 ? "disabled" : "")"
-                       href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage - 1 })">
-                        <i class="bi bi-arrow-left"></i>
-                    </a>
-
-                    <span>Trang @Model.CurrentPage / @Model.TotalPages</span>
-
-                    <a class="wh-page-btn @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")"
-                       href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage + 1 })">
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
+                <div class="wh-footer">
+                    <div>Hiển thị @Model.DisplayFrom–@Model.DisplayTo trong @Model.TotalItems kết quả</div>
+                    <div class="wh-pagination-controls">
+                        <span>Số dòng</span>
+                        <select class="wh-filter-select" style="min-width: 70px; padding: 6px 24px 6px 10px;" onchange="changeWhPageSize(this.value)">
+                            <option value="10" selected="@(Model.PageSize == 10)">10</option>
+                            <option value="20" selected="@(Model.PageSize == 20)">20</option>
+                            <option value="50" selected="@(Model.PageSize == 50)">50</option>
+                        </select>
+                        <a class="wh-page-btn @(Model.CurrentPage <= 1 ? "disabled" : "")"
+                           href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage - 1 })">
+                            <i class="bi bi-arrow-left"></i>
+                        </a>
+                        <span>Trang @Model.CurrentPage / @Model.TotalPages</span>
+                        <a class="wh-page-btn @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")"
+                           href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", SearchTerm = Model.SearchTerm, StatusFilter = Model.StatusFilter, SupplierFilter = Model.SupplierFilter, DateFilter = Model.DateFilter, PageSize = Model.PageSize, CurrentPage = Model.CurrentPage + 1 })">
+                            <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
-        </div>
         }
     </div>
 
-    <!-- POPUP: THỦ KHO LẬP PHIẾU NHẬP KHO NGUYÊN LIỆU CÓ GỢI Ý TỪ IR (CREATE GOODS RECEIPT NOTE) -->
-    @if (Model.CanWarehouseConfirm)
-    {
-        <div class="pm-overlay" id="createImportModal" onclick="if (event.target === this) closePmModal('createImportModal')">
-            <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
-                <form method="post" asp-page-handler="ConfirmReceipt" enctype="multipart/form-data">
-                    <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-                    <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-                    <input type="hidden" name="SupplierFilter" value="@Model.SupplierFilter" />
-                    <input type="hidden" name="DateFilter" value="@Model.DateFilter" />
-                    <input type="hidden" name="PageSize" value="@Model.PageSize" />
-                    <input type="hidden" name="CurrentPage" value="@Model.CurrentPage" />
-
-                    <div class="pm-head">
-                        <h5 class="pm-title" id="ciModalTitle">Lập Phiếu nhập kho nguyên liệu (@Model.NextSuggestedImportCode)</h5>
-                        <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('createImportModal')">&times;</button>
-                    </div>
-
-                    <div class="pm-body">
-                        <!-- Khung gợi ý thông tin gốc từ Yêu cầu nhập kho (IR) -->
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <div style="font-size: 12px; color: #166534; min-width: 0; flex: 1;">
-                                <i class="bi bi-lightbulb-fill me-1"></i>
-                                <strong>Gợi ý từ IR <span id="ciSugCode" style="font-family: monospace;"></span>:</strong>
-                                <span id="ciSugSummary"></span>
-                            </div>
-                            <button type="button" onclick="applyCiSuggestedValues()"
-                                    style="background: #ffffff; color: #15803d; border: 1px solid #86efac; border-radius: 6px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;">
-                                Điền lại theo gợi ý IR
-                            </button>
-                        </div>
-
-                        <div id="ciRejectionNotice" style="display: none; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 12px; color: #b91c1c;">
-                            <strong>Lý do Manager từ chối lần trước:</strong> <span id="ciRejectionText"></span>
-                        </div>
-
-                        <div class="pm-grid">
-                            <div>
-                                <label class="pm-label">Phiếu Yêu cầu nhập kho (IR) <span style="color: #e53e3e;">*</span></label>
-                                <select name="inboundRequestId" id="ciReceiptSelect" class="pm-input" required onchange="onCiReceiptChange(this)">
-                                    @foreach (var ir in Model.PendingInboundRequests)
-                                    {
-                                        <option value="@ir.InboundRequestId"
-                                                data-code="@ir.RequestCode"
-                                                data-po-code="@ir.ReceiptCode"
-                                                data-invoice-code="@ir.InvoiceCode"
-                                                data-supplier-id="@ir.SupplierId"
-                                                data-supplier-name="@ir.SupplierName"
-                                                data-material-id="@ir.MaterialId"
-                                                data-material-name="@ir.MaterialName"
-                                                data-qty="@ir.WeighedQuantity.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                                                data-price="@ir.ActualPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                                                data-status="@ir.Status"
-                                                data-rejection="@(ir.RejectionReason ?? "")"
-                                                data-license-plate="@(ir.LicensePlate ?? "")"
-                                                data-driver-name="@(ir.DriverName ?? "")"
-                                                data-delivery-time="@(ir.DeliveryTime ?? "")"
-                                                data-scale="@ir.ScalePhotoPath">
-                                            @ir.RequestCode (PO: @ir.ReceiptCode) — @ir.WeighedQuantity.ToString("N0", viCulture) kg (@ir.InvoiceCode)
-                                        </option>
-                                    }
-                                </select>
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Mã Phiếu nhập kho (gợi ý)</label>
-                                <input type="text" class="pm-input" value="@Model.NextSuggestedImportCode" readonly tabindex="-1" style="font-family: monospace; font-weight: 700; color: #1a4332;" />
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Nhà cung cấp <span style="color: #e53e3e;">*</span></label>
-                                <select name="supplierId" id="ciSupplierSelect" class="pm-input" required>
-                                    @foreach (var s in Model.Suppliers)
-                                    {
-                                        <option value="@s.SupplierId">@s.Name</option>
-                                    }
-                                </select>
-                                <span class="pm-hint" id="ciSupplierHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gợi ý từ IR</span>
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Nguyên liệu nhập kho <span style="color: #e53e3e;">*</span></label>
-                                <select name="materialId" id="ciMaterialSelect" class="pm-input" required>
-                                    @foreach (var m in Model.Materials)
-                                    {
-                                        <option value="@m.MaterialId">@m.MaterialName (@m.Unit)</option>
-                                    }
-                                </select>
-                                <span class="pm-hint" id="ciMaterialHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gợi ý từ phiếu tổng</span>
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Khối lượng cân thực tế (kg) <span style="color: #e53e3e;">*</span></label>
-                                <input type="number" name="importedQuantity" id="ciQuantityInput" min="1" step="any" required class="pm-input" oninput="updateCiTotalPreview()" />
-                                <span class="pm-hint" id="ciQtyHint">Gợi ý từ khối lượng ước tính trên IR</span>
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Đơn giá nhập kho (VNĐ/kg) <span style="color: #e53e3e;">*</span></label>
-                                <input type="number" name="unitPrice" id="ciPriceInput" min="1" step="any" required class="pm-input" oninput="updateCiTotalPreview()" />
-                                <span class="pm-hint" id="ciPriceHint">Thành tiền dự kiến: 0 VNĐ</span>
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Hình ảnh cân thực tế tại kho <span id="ciScaleReqStar" style="color: #e53e3e;">*</span></label>
-                                <input type="file" name="warehouseScalePhoto" id="ciWarehouseScalePhotoInput" accept="image/*" required class="pm-input" />
-                                <span class="pm-hint">Chọn ảnh cân tại kho hoặc bấm Ctrl+V để dán ảnh</span>
-                            </div>
-
-                            <div>
-                                <label class="pm-label">Hóa đơn (nếu có)</label>
-                                <input type="file" name="invoicePhoto" id="ciInvoicePhotoInput" accept="image/*" class="pm-input" />
-                                <span class="pm-hint">Có thể chọn tệp hoặc kéo-thả ảnh hóa đơn vào ô này</span>
-                            </div>
-
-                            <div class="pm-full">
-                                <label class="pm-label">Ghi chú kiểm nhận của Thủ kho (chọn gợi ý nhanh hoặc nhập thêm)</label>
-                                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
-                                    <button type="button" onclick="setCiQuickNote('Đã đối chiếu khớp phiếu cân IR, nguyên liệu đạt chuẩn nhập kho')"
-                                            style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;">
-                                        + Đã đối chiếu khớp phiếu cân IR
-                                    </button>
-                                    <button type="button" onclick="setCiQuickNote('Độ ẩm và tạp chất trong ngưỡng cho phép, đủ khối lượng')"
-                                            style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;">
-                                        + Độ ẩm &amp; tạp chất đạt chuẩn
-                                    </button>
-                                    <button type="button" onclick="setCiQuickNote('Đã kiểm cân thực tế tại kho và xác nhận nhập kho')"
-                                            style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;">
-                                        + Đã kiểm cân thực tế tại kho
-                                    </button>
-                                </div>
-                                <textarea name="warehouseNote" id="ciNoteInput" rows="2" class="pm-input" placeholder="Ghi chú kiểm nhận nguyên liệu của Thủ kho..."></textarea>
-                            </div>
-
-                            <div class="pm-full" id="ciScalePreviewWrap" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                                    <div>
-                                        <div style="font-size: 12px; font-weight: 600; color: #334155;">Ảnh xe cân tại xưởng (đối chiếu từ IR)</div>
-                                        <div style="font-size: 11.5px; color: #64748b;">Bấm vào ảnh để mở kích thước đầy đủ trong tab mới</div>
-                                    </div>
-                                    <a id="ciScaleLink" target="_blank" style="flex-shrink: 0;">
-                                        <img id="ciScaleImg" alt="Ảnh xe cân" style="height: 64px; width: 100px; border-radius: 6px; border: 1px solid #cbd5e1; object-fit: cover; display: block;" />
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pm-foot">
-                        <button type="button" class="pm-btn-cancel" onclick="closePmModal('createImportModal')">Hủy</button>
-                        <button type="submit" class="pm-btn-primary" style="background: #1a4332;">Tạo Phiếu nhập kho &amp; Gửi Manager duyệt</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    }
-
-    <!-- POPUP: NHẬP LÝ DO TỪ CHỐI PHIẾU NHẬP KHO (REJECTION REASON - BƯỚC 6B) -->
-    @if (Model.CanManagerApprove)
-    {
-        <div class="pm-overlay" id="rejectImportModal" onclick="if (event.target === this) closePmModal('rejectImportModal')">
-            <div class="pm-dialog" role="dialog" aria-modal="true" style="max-width: 480px;">
-                <form method="post" asp-page-handler="RejectImport">
-                    <input type="hidden" name="importId" id="rejectImportIdInput" />
-                    <input type="hidden" name="receiptId" id="rejectImportReceiptIdInput" />
-                    <div class="pm-head">
-                        <h5 class="pm-title">Từ chối Phiếu nhập kho <span id="rejectImportCodeText" style="font-family: monospace;"></span></h5>
-                        <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('rejectImportModal')">&times;</button>
-                    </div>
-                    <div class="pm-body">
-                        <label class="pm-label">Lý do từ chối (Rejection Reason) <span style="color: #e53e3e;">*</span></label>
-                        <textarea name="rejectionReason" rows="3" required class="pm-input" placeholder="Nhập lý do từ chối để Thủ kho kiểm tra và lập lại Phiếu nhập kho nguyên liệu..."></textarea>
-                    </div>
-                    <div class="pm-foot">
-                        <button type="button" class="pm-btn-cancel" onclick="closePmModal('rejectImportModal')">Hủy</button>
-                        <button type="submit" class="pm-btn-primary" style="background: #b91c1c;">Xác nhận từ chối &amp; Trả về Thủ kho</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    }
-
-    <!-- POPUP: CHI TIẾT & ĐỐI CHIẾU YÊU CẦU NHẬP KHO (CHECK AND COMPARE WITH IR) -->
-    <div class="pm-overlay warehouse-dialog" id="receiptDetailModal" onclick="if (event.target === this) closePmModal('receiptDetailModal')">
-        <div class="pm-dialog pm-lg" role="dialog" aria-modal="true" aria-labelledby="receiptDetailTitle">
-            <div class="pm-head">
-                <h3 class="pm-title" id="receiptDetailTitle"><i class="bi bi-info-circle-fill" aria-hidden="true"></i> Đối chiếu yêu cầu nhập kho <code id="rdCode" class="wh-dialog-code"></code></h3>
-                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('receiptDetailModal')">&times;</button>
-            </div>
-            <div class="pm-body">
-                <div class="pm-grid wh-detail-grid">
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Nhà cung cấp</span><div id="rdSupplier" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Trạng thái</span><div id="rdStatus" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label" id="rdQtyLabel">Khối lượng ước tính / Cân thực tế</span><div id="rdQty" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Giá mua thực tế (VNĐ/kg)</span><div id="rdPrice" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Thành tiền (VNĐ)</span><div id="rdTotal" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Người tạo</span><div id="rdBy" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Thời điểm tạo</span><div id="rdAt" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field"><span class="wh-dialog-label">Phiếu nhập kho nguyên liệu</span><div id="rdImportCode" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field" id="rdLicensePlateWrap" style="display: none;"><span class="wh-dialog-label">Biển số xe giao hàng</span><div id="rdLicensePlate" class="wh-dialog-value" style="color: #1e40af;"></div></div>
-                    <div class="wh-detail-field" id="rdDriverNameWrap" style="display: none;"><span class="wh-dialog-label">Tên lái xe</span><div id="rdDriverName" class="wh-dialog-value"></div></div>
-                    <div class="wh-detail-field" id="rdDeliveryTimeWrap" style="display: none;"><span class="wh-dialog-label">Thời gian giao hàng</span><div id="rdDeliveryTime" class="wh-dialog-value"></div></div>
-                    <div class="pm-full" id="rdRejectionWrap" style="display: none;">
-                        <div class="wh-note-block danger">
-                            <strong>Lý do từ chối:</strong> <span id="rdRejection"></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="pm-grid wh-detail-grid">
-                    <div>
-                        <div class="wh-dialog-label">Ảnh xe cân tại xưởng</div>
-                        <a id="rdScaleLink" target="_blank">
-                            <img id="rdScale" alt="Ảnh xe cân" class="wh-dialog-image" />
-                        </a>
-                    </div>
-                    <div id="rdInvoiceWrap">
-                        <div class="wh-dialog-label">Hóa đơn</div>
-                        <a id="rdInvoiceLink" target="_blank">
-                            <img id="rdInvoice" alt="Hóa đơn" class="wh-dialog-image" />
-                        </a>
-                    </div>
-                </div>
-            </div>
-            <div class="pm-foot">
-                <button type="button" class="wh-dialog-button" onclick="closePmModal('receiptDetailModal')">Đóng</button>
-
-                <a id="rdGoToImportBtn"
-                   href="#"
-                   class="wh-dialog-button wh-dialog-button--primary"
-                   style="display: none; text-decoration: none;">
-                    <i class="bi bi-box-arrow-up-right" style="margin-right: 4px;"></i>Xem Phiếu nhập kho
-                </a>
-
-                <a id="rdPrintImportBtn"
-                   href="#"
-                   class="wh-dialog-button"
-                   style="display: none; text-decoration: none; background: #eef6f0; color: #1a4332; border: 1px solid #cde2d3;">
-                    <i class="bi bi-printer" style="margin-right: 4px;"></i>In Phiếu nhập kho (A4)
-                </a>
-
-                @if (Model.CanWarehouseConfirm)
-                {
-                    <input type="hidden" id="rdReceiptId" />
-                    <button type="button" class="wh-dialog-button wh-dialog-button--primary" id="rdWarehouseConfirmBtn" style="display: none;"
-                            onclick="openCreateImportModalFromDetail()">
-                        Lập Phiếu nhập kho từ phiếu này
-                    </button>
-                }
-            </div>
-        </div>
-    </div>
+    <!-- Các Popup Modal tách riêng tại _RawMaterialModals.cshtml -->
+    <partial name="_RawMaterialModals" model="Model" />
 }
 
 @section Scripts {
     @if (Model.Tab == "finished") {
         <script src="~/js/finished-stock.js" asp-append-version="true"></script>
     }
+    <script src="~/js/purchase-flow.js" asp-append-version="true"></script>
     <script>
-        function openPmModal(id) { document.getElementById(id).classList.add('open'); }
-        function closePmModal(id) { document.getElementById(id).classList.remove('open'); }
-
         function openCreateImportModal(receiptId) {
+            clearInputImage('ciWarehouseScalePhotoInput', 'ciWarehouseScalePreviewWrap', 'ciWarehouseScalePreviewImg', 'ciWarehouseScalePreviewName');
+            clearInputImage('ciInvoicePhotoInput', 'ciInvoicePreviewWrap', 'ciInvoicePreviewImg', 'ciInvoicePreviewName');
             var sel = document.getElementById('ciReceiptSelect');
             if (sel && receiptId) {
                 sel.value = receiptId;
@@ -1336,7 +675,7 @@ else
             document.getElementById('ciQtyHint').innerText = 'Gợi ý từ KL ước tính trên IR: ' + Number(qty).toLocaleString('vi-VN') + ' kg';
 
             var priceInput = document.getElementById('ciPriceInput');
-            if (priceInput) priceInput.value = price;
+            if (priceInput) priceInput.value = formatDotNumber(Math.round(Number(price)));
 
             var noteInput = document.getElementById('ciNoteInput');
             if (noteInput) {
@@ -1369,11 +708,12 @@ else
 
         function updateCiTotalPreview() {
             var q = parseFloat(document.getElementById('ciQuantityInput').value) || 0;
-            var p = parseFloat(document.getElementById('ciPriceInput').value) || 0;
+            var rawPrice = String(document.getElementById('ciPriceInput').value || '').replace(/\./g, '').replace(/\D/g, '');
+            var p = parseInt(rawPrice, 10) || 0;
             var total = Math.round(q * p);
             var hint = document.getElementById('ciPriceHint');
             if (hint) {
-                hint.innerText = 'Thành tiền dự kiến: ' + total.toLocaleString('vi-VN') + ' VNĐ';
+                hint.innerText = 'Thành tiền dự kiến: ' + (total > 0 ? formatDotNumber(total) : '0') + ' VNĐ';
             }
         }
 
@@ -1396,13 +736,6 @@ else
             window.location.href = url.toString();
         }
 
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                document.querySelectorAll('.pm-overlay.open').forEach(function (m) { m.classList.remove('open'); });
-            }
-        });
-
-        // Hỗ trợ dán ảnh trực tiếp (Ctrl+V) vào popup Lập Phiếu nhập kho nguyên liệu
         document.addEventListener('paste', function (e) {
             var modal = document.getElementById('createImportModal');
             if (!modal || !modal.classList.contains('open')) return;
@@ -1418,8 +751,10 @@ else
                         var invoiceInput = document.getElementById('ciInvoicePhotoInput');
                         if (scaleInput && (!scaleInput.files || scaleInput.files.length === 0)) {
                             scaleInput.files = dt.files;
+                            previewInputImage(scaleInput, 'ciWarehouseScalePreviewWrap', 'ciWarehouseScalePreviewImg', 'ciWarehouseScalePreviewName');
                         } else if (invoiceInput) {
                             invoiceInput.files = dt.files;
+                            previewInputImage(invoiceInput, 'ciInvoicePreviewWrap', 'ciInvoicePreviewImg', 'ciInvoicePreviewName');
                         }
                     }
                     break;
@@ -1465,12 +800,8 @@ else
                     }
                 } else {
                     importCodeEl.innerText = 'Chưa lập';
-                    if (goToImportBtn) {
-                        goToImportBtn.style.display = 'none';
-                    }
-                    if (printImportBtn) {
-                        printImportBtn.style.display = 'none';
-                    }
+                    if (goToImportBtn) goToImportBtn.style.display = 'none';
+                    if (printImportBtn) printImportBtn.style.display = 'none';
                 }
 
                 var lpWrap = document.getElementById('rdLicensePlateWrap');
@@ -1502,13 +833,6 @@ else
                     whBtn.innerText = d.rawStatus === 'ImportRejected'
                         ? 'Lập lại Phiếu nhập kho (PNK)'
                         : 'Lập Phiếu nhập kho (PNK)';
-                }
-
-                var mgrForm = document.getElementById('rdManagerApproveForm');
-                if (mgrForm) {
-                    document.getElementById('rdApproveReceiptId').value = d.id;
-                    document.getElementById('rdApproveImportId').value = d.importId || '';
-                    mgrForm.style.display = (d.rawStatus === 'WaitManagerApproval') ? 'inline-block' : 'none';
                 }
 
                 document.getElementById('rdScale').src = d.scale;

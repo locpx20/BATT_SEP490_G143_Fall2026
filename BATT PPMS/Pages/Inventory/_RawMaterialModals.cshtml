@@ -1,0 +1,277 @@
+@model BATT_PPMS.Pages.Inventory.IndexModel
+@using BATT_PPMS.Helpers
+@using System.Globalization
+@{
+    var viCulture = new CultureInfo("vi-VN");
+}
+
+<!-- POPUP 1: THỦ KHO LẬP PHIẾU NHẬP KHO NGUYÊN LIỆU CÓ GỢI Ý TỪ IR (BƯỚC 5) -->
+@if (Model.CanWarehouseConfirm)
+{
+    <div class="pm-overlay" id="createImportModal" onclick="if (event.target === this) closePmModal('createImportModal')">
+        <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
+            <form method="post" asp-page-handler="ConfirmReceipt" enctype="multipart/form-data">
+                <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
+                <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
+                <input type="hidden" name="SupplierFilter" value="@Model.SupplierFilter" />
+                <input type="hidden" name="DateFilter" value="@Model.DateFilter" />
+                <input type="hidden" name="PageSize" value="@Model.PageSize" />
+                <input type="hidden" name="CurrentPage" value="@Model.CurrentPage" />
+
+                <div class="pm-head">
+                    <h5 class="pm-title" id="ciModalTitle">Lập Phiếu nhập kho nguyên liệu (@Model.NextSuggestedImportCode)</h5>
+                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('createImportModal')">&times;</button>
+                </div>
+
+                <div class="pm-body">
+                    <!-- Khung gợi ý thông tin gốc từ Yêu cầu nhập kho (IR) -->
+                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div style="font-size: 12px; color: #166534; min-width: 0; flex: 1;">
+                            <i class="bi bi-lightbulb-fill me-1"></i>
+                            <strong>Gợi ý từ IR <span id="ciSugCode" style="font-family: monospace;"></span>:</strong>
+                            <span id="ciSugSummary"></span>
+                        </div>
+                        <button type="button" onclick="applyCiSuggestedValues()"
+                                style="background: #ffffff; color: #15803d; border: 1px solid #86efac; border-radius: 6px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;">
+                            Điền lại theo gợi ý IR
+                        </button>
+                    </div>
+
+                    <div id="ciRejectionNotice" style="display: none; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 12px; color: #b91c1c;">
+                        <strong>Lý do Manager từ chối lần trước:</strong> <span id="ciRejectionText"></span>
+                    </div>
+
+                    <div class="pm-grid">
+                        <div>
+                            <label class="pm-label">Phiếu Yêu cầu nhập kho (IR) <span style="color: #e53e3e;">*</span></label>
+                            <select name="inboundRequestId" id="ciReceiptSelect" class="pm-input" required onchange="onCiReceiptChange(this)">
+                                @foreach (var ir in Model.PendingInboundRequests)
+                                {
+                                    <option value="@ir.InboundRequestId"
+                                            data-code="@ir.RequestCode"
+                                            data-po-code="@ir.ReceiptCode"
+                                            data-invoice-code="@ir.InvoiceCode"
+                                            data-supplier-id="@ir.SupplierId"
+                                            data-supplier-name="@ir.SupplierName"
+                                            data-material-id="@ir.MaterialId"
+                                            data-material-name="@ir.MaterialName"
+                                            data-qty="@ir.WeighedQuantity.ToString("0.##", CultureInfo.InvariantCulture)"
+                                            data-price="@ir.ActualPrice.ToString("0.##", CultureInfo.InvariantCulture)"
+                                            data-status="@ir.Status"
+                                            data-rejection="@(ir.RejectionReason ?? "")"
+                                            data-license-plate="@(ir.LicensePlate ?? "")"
+                                            data-driver-name="@(ir.DriverName ?? "")"
+                                            data-delivery-time="@(ir.DeliveryTime ?? "")"
+                                            data-scale="@ir.ScalePhotoPath">
+                                        @ir.RequestCode (PO: @ir.ReceiptCode) — @ir.WeighedQuantity.ToString("N0", viCulture) kg (@ir.InvoiceCode)
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Mã Phiếu nhập kho (gợi ý)</label>
+                            <input type="text" class="pm-input" value="@Model.NextSuggestedImportCode" readonly tabindex="-1" style="font-family: monospace; font-weight: 700; color: #1a4332;" />
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Nhà cung cấp <span style="color: #e53e3e;">*</span></label>
+                            <select name="supplierId" id="ciSupplierSelect" class="pm-input" required>
+                                @foreach (var s in Model.Suppliers)
+                                {
+                                    <option value="@s.SupplierId">@s.Name</option>
+                                }
+                            </select>
+                            <span class="pm-hint" id="ciSupplierHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gợi ý từ IR</span>
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Nguyên liệu nhập kho <span style="color: #e53e3e;">*</span></label>
+                            <select name="materialId" id="ciMaterialSelect" class="pm-input" required>
+                                @foreach (var m in Model.Materials)
+                                {
+                                    <option value="@m.MaterialId">@m.MaterialName (@m.Unit)</option>
+                                }
+                            </select>
+                            <span class="pm-hint" id="ciMaterialHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gợi ý từ phiếu tổng</span>
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Khối lượng cân thực tế (kg) <span style="color: #e53e3e;">*</span></label>
+                            <input type="number" name="importedQuantity" id="ciQuantityInput" min="1" max="@PurchasePricing.MaxOrderQuantity" data-max="@PurchasePricing.MaxOrderQuantity" step="any" required class="pm-input" onkeydown="blockInvalidNumberKeys(event)" oninput="limitQuantityInput(this, @PurchasePricing.MaxOrderQuantity); updateCiTotalPreview();" />
+                            <span class="pm-hint" id="ciQtyHint">Gợi ý từ khối lượng ước tính trên IR</span>
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Đơn giá nhập kho (VNĐ/kg) <span style="color: #e53e3e;">*</span></label>
+                            <input type="text" inputmode="numeric" name="unitPrice" id="ciPriceInput" maxlength="11" data-max="@PurchasePricing.MaxUnitPrice" placeholder="Ví dụ: 25.000" autocomplete="off" required class="pm-input" oninput="formatIntegerPriceInput(this); updateCiTotalPreview();" />
+                            <span class="pm-hint" id="ciPriceHint">Thành tiền dự kiến: 0 VNĐ</span>
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Hình ảnh cân thực tế tại kho <span id="ciScaleReqStar" style="color: #e53e3e;">*</span></label>
+                            <input type="file" name="warehouseScalePhoto" id="ciWarehouseScalePhotoInput" accept="image/*" required class="pm-input" onchange="previewInputImage(this, 'ciWarehouseScalePreviewWrap', 'ciWarehouseScalePreviewImg', 'ciWarehouseScalePreviewName')" />
+                            <span class="pm-hint">Chọn ảnh cân tại kho hoặc bấm Ctrl+V để dán ảnh</span>
+                            <div id="ciWarehouseScalePreviewWrap" style="display: none; margin-top: 8px; border: 1px solid #d9dfd3; border-radius: 10px; padding: 8px; background: #f8faf7;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                                    <span id="ciWarehouseScalePreviewName" style="font-size: 11px; font-weight: 600; color: #243d35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+                                    <button type="button" onclick="clearInputImage('ciWarehouseScalePhotoInput', 'ciWarehouseScalePreviewWrap', 'ciWarehouseScalePreviewImg', 'ciWarehouseScalePreviewName')" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;">
+                                        <i class="bi bi-x"></i> Xoá ảnh
+                                    </button>
+                                </div>
+                                <img id="ciWarehouseScalePreviewImg" src="" alt="Xem trước ảnh cân thực tế" style="display: block; max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; margin: 0 auto; border: 1px solid #e6eae1; background: #fff;" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="pm-label">Hóa đơn (nếu có)</label>
+                            <input type="file" name="invoicePhoto" id="ciInvoicePhotoInput" accept="image/*" class="pm-input" onchange="previewInputImage(this, 'ciInvoicePreviewWrap', 'ciInvoicePreviewImg', 'ciInvoicePreviewName')" />
+                            <span class="pm-hint">Có thể chọn tệp hoặc kéo-thả ảnh hóa đơn vào ô này</span>
+                            <div id="ciInvoicePreviewWrap" style="display: none; margin-top: 8px; border: 1px solid #d9dfd3; border-radius: 10px; padding: 8px; background: #f8faf7;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                                    <span id="ciInvoicePreviewName" style="font-size: 11px; font-weight: 600; color: #243d35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+                                    <button type="button" onclick="clearInputImage('ciInvoicePhotoInput', 'ciInvoicePreviewWrap', 'ciInvoicePreviewImg', 'ciInvoicePreviewName')" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;">
+                                        <i class="bi bi-x"></i> Xoá ảnh
+                                    </button>
+                                </div>
+                                <img id="ciInvoicePreviewImg" src="" alt="Xem trước ảnh hóa đơn" style="display: block; max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; margin: 0 auto; border: 1px solid #e6eae1; background: #fff;" />
+                            </div>
+                        </div>
+
+                        <div class="pm-full">
+                            <label class="pm-label">Ghi chú kiểm nhận của Thủ kho (chọn gợi ý nhanh hoặc nhập thêm)</label>
+                            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+                                <button type="button" onclick="setCiQuickNote('Đã đối chiếu khớp phiếu cân IR, nguyên liệu đạt chuẩn nhập kho')"
+                                        style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;">
+                                    + Đã đối chiếu khớp phiếu cân IR
+                                </button>
+                                <button type="button" onclick="setCiQuickNote('Độ ẩm và tạp chất trong ngưỡng cho phép, đủ khối lượng')"
+                                        style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;">
+                                    + Độ ẩm &amp; tạp chất đạt chuẩn
+                                </button>
+                                <button type="button" onclick="setCiQuickNote('Đã kiểm cân thực tế tại kho và xác nhận nhập kho')"
+                                        style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;">
+                                    + Đã kiểm cân thực tế tại kho
+                                </button>
+                            </div>
+                            <textarea name="warehouseNote" id="ciNoteInput" rows="2" class="pm-input" placeholder="Ghi chú kiểm nhận nguyên liệu của Thủ kho..."></textarea>
+                        </div>
+
+                        <div class="pm-full" id="ciScalePreviewWrap" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                                <div>
+                                    <div style="font-size: 12px; font-weight: 600; color: #334155;">Ảnh xe cân tại xưởng (đối chiếu từ IR)</div>
+                                    <div style="font-size: 11.5px; color: #64748b;">Bấm vào ảnh để mở kích thước đầy đủ trong tab mới</div>
+                                </div>
+                                <a id="ciScaleLink" target="_blank" style="flex-shrink: 0;">
+                                    <img id="ciScaleImg" alt="Ảnh xe cân" style="height: 64px; width: 100px; border-radius: 6px; border: 1px solid #cbd5e1; object-fit: cover; display: block;" />
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pm-foot">
+                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('createImportModal')">Hủy</button>
+                    <button type="submit" class="pm-btn-primary" style="background: #1a4332;">Tạo Phiếu nhập kho &amp; Gửi Manager duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- POPUP 2: NHẬP LÝ DO TỪ CHỐI PHIẾU NHẬP KHO (REJECTION REASON - BƯỚC 6B) -->
+@if (Model.CanManagerApprove)
+{
+    <div class="pm-overlay" id="rejectImportModal" onclick="if (event.target === this) closePmModal('rejectImportModal')">
+        <div class="pm-dialog" role="dialog" aria-modal="true" style="max-width: 480px;">
+            <form method="post" asp-page-handler="RejectImport">
+                <input type="hidden" name="importId" id="rejectImportIdInput" />
+                <input type="hidden" name="receiptId" id="rejectImportReceiptIdInput" />
+                <div class="pm-head">
+                    <h5 class="pm-title">Từ chối Phiếu nhập kho <span id="rejectImportCodeText" style="font-family: monospace;"></span></h5>
+                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('rejectImportModal')">&times;</button>
+                </div>
+                <div class="pm-body">
+                    <label class="pm-label">Lý do từ chối (Rejection Reason) <span style="color: #e53e3e;">*</span></label>
+                    <textarea name="rejectionReason" rows="3" required class="pm-input" placeholder="Nhập lý do từ chối để Thủ kho kiểm tra và lập lại Phiếu nhập kho nguyên liệu..."></textarea>
+                </div>
+                <div class="pm-foot">
+                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('rejectImportModal')">Hủy</button>
+                    <button type="submit" class="pm-btn-primary" style="background: #b91c1c;">Xác nhận từ chối &amp; Trả về Thủ kho</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- POPUP 3: CHI TIẾT & ĐỐI CHIẾU YÊU CẦU NHẬP KHO (CHECK AND COMPARE WITH IR) -->
+<div class="pm-overlay warehouse-dialog" id="receiptDetailModal" onclick="if (event.target === this) closePmModal('receiptDetailModal')">
+    <div class="pm-dialog pm-lg" role="dialog" aria-modal="true" aria-labelledby="receiptDetailTitle">
+        <div class="pm-head">
+            <h3 class="pm-title" id="receiptDetailTitle"><i class="bi bi-info-circle-fill" aria-hidden="true"></i> Đối chiếu yêu cầu nhập kho <code id="rdCode" class="wh-dialog-code"></code></h3>
+            <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('receiptDetailModal')">&times;</button>
+        </div>
+        <div class="pm-body">
+            <div class="pm-grid wh-detail-grid">
+                <div class="wh-detail-field"><span class="wh-dialog-label">Nhà cung cấp</span><div id="rdSupplier" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label">Trạng thái</span><div id="rdStatus" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label" id="rdQtyLabel">Khối lượng ước tính / Cân thực tế</span><div id="rdQty" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label">Giá mua thực tế (VNĐ/kg)</span><div id="rdPrice" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label">Thành tiền (VNĐ)</span><div id="rdTotal" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label">Người tạo</span><div id="rdBy" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label">Thời điểm tạo</span><div id="rdAt" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field"><span class="wh-dialog-label">Phiếu nhập kho nguyên liệu</span><div id="rdImportCode" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field" id="rdLicensePlateWrap" style="display: none;"><span class="wh-dialog-label">Biển số xe giao hàng</span><div id="rdLicensePlate" class="wh-dialog-value" style="color: #1e40af;"></div></div>
+                <div class="wh-detail-field" id="rdDriverNameWrap" style="display: none;"><span class="wh-dialog-label">Tên lái xe</span><div id="rdDriverName" class="wh-dialog-value"></div></div>
+                <div class="wh-detail-field" id="rdDeliveryTimeWrap" style="display: none;"><span class="wh-dialog-label">Thời gian giao hàng</span><div id="rdDeliveryTime" class="wh-dialog-value"></div></div>
+                <div class="pm-full" id="rdRejectionWrap" style="display: none;">
+                    <div class="wh-note-block danger">
+                        <strong>Lý do từ chối:</strong> <span id="rdRejection"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="pm-grid wh-detail-grid">
+                <div>
+                    <div class="wh-dialog-label">Ảnh xe cân tại xưởng</div>
+                    <a id="rdScaleLink" target="_blank">
+                        <img id="rdScale" alt="Ảnh xe cân" class="wh-dialog-image" />
+                    </a>
+                </div>
+                <div id="rdInvoiceWrap">
+                    <div class="wh-dialog-label">Hóa đơn</div>
+                    <a id="rdInvoiceLink" target="_blank">
+                        <img id="rdInvoice" alt="Hóa đơn" class="wh-dialog-image" />
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="pm-foot">
+            <button type="button" class="wh-dialog-button" onclick="closePmModal('receiptDetailModal')">Đóng</button>
+
+            <a id="rdGoToImportBtn"
+               href="#"
+               class="wh-dialog-button wh-dialog-button--primary"
+               style="display: none; text-decoration: none;">
+                <i class="bi bi-box-arrow-up-right" style="margin-right: 4px;"></i>Xem Phiếu nhập kho
+            </a>
+
+            <a id="rdPrintImportBtn"
+               href="#"
+               class="wh-dialog-button"
+               style="display: none; text-decoration: none; background: #eef6f0; color: #1a4332; border: 1px solid #cde2d3;">
+                <i class="bi bi-printer" style="margin-right: 4px;"></i>In Phiếu nhập kho (A4)
+            </a>
+
+            @if (Model.CanWarehouseConfirm)
+            {
+                <input type="hidden" id="rdReceiptId" />
+                <button type="button" class="wh-dialog-button wh-dialog-button--primary" id="rdWarehouseConfirmBtn" style="display: none;"
+                        onclick="openCreateImportModalFromDetail()">
+                    Lập Phiếu nhập kho từ phiếu này
+                </button>
+            }
+        </div>
+    </div>
+</div>
+

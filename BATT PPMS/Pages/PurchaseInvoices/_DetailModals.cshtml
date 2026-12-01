@@ -1,0 +1,234 @@
+@model BATT_PPMS.Pages.PurchaseInvoices.DetailModel
+@using BATT_PPMS.Helpers
+@using System.Globalization
+@{
+    var vi = new CultureInfo("vi-VN");
+    var labelStyle = "font-size: 12px; color: #64748b; margin-bottom: 2px;";
+    var valueStyle = "font-size: 14px; font-weight: 700; color: #1e293b;";
+}
+
+<!-- POPUP 1: TẠO / SỬA PHIẾU MUA HÀNG (PURCHASE ORDER - PM-26xxx) -->
+@if (Model.CanCreateReceipt)
+{
+    <div class="pm-overlay" id="createReceiptModal" onclick="if (event.target === this) closePmModal('createReceiptModal')">
+        <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
+            <form method="post" asp-page-handler="CreateReceipt" asp-route-id="@Model.InvoiceId" enctype="multipart/form-data">
+                <input type="hidden" name="invoiceId" value="@Model.InvoiceId" />
+                <input type="hidden" name="editReceiptId" id="editReceiptIdInput" value="" />
+                <div class="pm-head">
+                    <h5 class="pm-title" id="createReceiptModalTitle">Tạo phiếu mua hàng (Purchase Order)</h5>
+                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('createReceiptModal')">&times;</button>
+                </div>
+                <div class="pm-body">
+                    <div class="pm-grid">
+                        <div>
+                            <label class="pm-label">Yêu cầu thu mua được giao <span style="color: #e53e3e;">*</span></label>
+                            <input type="text" class="pm-input" value="@Model.InvoiceCode" readonly tabindex="-1" />
+                        </div>
+                        <div>
+                            <label class="pm-label">Nhà cung cấp <span style="color: #e53e3e;">*</span></label>
+                            <select name="supplierId" id="supplierIdSelect" class="pm-input" required>
+                                <option value="">Chọn...</option>
+                                @foreach (var s in Model.Suppliers)
+                                {
+                                    <option value="@s.SupplierId">@s.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="pm-label">Tổng khối lượng đặt mua (kg) <span style="color: #e53e3e;">*</span></label>
+                            <input type="number" name="weighedQuantity" id="weighedQuantityInput" min="1" max="@Model.RemainingQuantity.ToString("0.##", CultureInfo.InvariantCulture)" data-max="@PurchasePricing.MaxOrderQuantity" step="any" placeholder="Vd: 10000" onkeydown="blockInvalidNumberKeys(event)" oninput="limitQuantityInput(this, @PurchasePricing.MaxOrderQuantity)" required class="pm-input" />
+                            <span class="pm-hint" id="weighedQuantityHint">kg (Còn lại tối đa: @Model.RemainingQuantity.ToString("N0", vi) / @Model.PlannedQuantity.ToString("N0", vi) kg)</span>
+                        </div>
+                        <div>
+                            <label class="pm-label">Giá mua thực tế <span style="color: #e53e3e;">*</span></label>
+                            <input type="text" inputmode="numeric" name="actualPrice" id="actualPriceInput" maxlength="11" data-max="@PurchasePricing.MaxUnitPrice" value="@PurchasePricing.FormatDot(Model.CeilingPrice)" placeholder="Ví dụ: 25.000" autocomplete="off" oninput="formatIntegerPriceInput(this)" required class="pm-input" />
+                            <span class="pm-hint">VNĐ / kg (chỉ nhập số nguyên, tối đa giá trần @PurchasePricing.FormatDot(Model.CeilingPrice))</span>
+                        </div>
+                        <div class="pm-full">
+                            <label class="pm-label">Ảnh minh chứng / hàng hóa <span id="scalePhotoReqStar" style="color: #e53e3e;">*</span></label>
+                            <input type="file" name="scalePhoto" id="scalePhotoInput" accept="image/*" required class="pm-input" onchange="previewInputImage(this, 'scalePhotoPreviewWrap', 'scalePhotoPreviewImg', 'scalePhotoPreviewName')" />
+                            <span class="pm-hint">Có thể chọn tệp, kéo-thả ảnh vào ô này hoặc bấm Ctrl+V để dán ảnh</span>
+                            <div id="scalePhotoPreviewWrap" style="display: none; margin-top: 10px; border: 1px solid #d9dfd3; border-radius: 10px; padding: 8px; background: #f8faf7;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                                    <span id="scalePhotoPreviewName" style="font-size: 11.5px; font-weight: 600; color: #243d35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+                                    <button type="button" onclick="clearInputImage('scalePhotoInput', 'scalePhotoPreviewWrap', 'scalePhotoPreviewImg', 'scalePhotoPreviewName')" style="background: #fff; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;">
+                                        <i class="bi bi-x"></i> Xoá ảnh
+                                    </button>
+                                </div>
+                                <img id="scalePhotoPreviewImg" src="" alt="Xem trước ảnh minh chứng" style="display: block; max-width: 100%; max-height: 200px; border-radius: 8px; object-fit: contain; margin: 0 auto; border: 1px solid #e6eae1; background: #fff;" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="pm-foot">
+                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('createReceiptModal')">Hủy</button>
+                    <button type="submit" class="pm-btn-primary" id="createReceiptSubmitBtn">Gửi đơn mua chờ Manager duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- POPUP 2: TẠO YÊU CẦU NHẬP KHO TỪ PHIẾU MUA HÀNG (1 PO CÓ THỂ TẠO NHIỀU IR) -->
+@if (Model.CanCreateInboundRequest)
+{
+    <div class="pm-overlay" id="createInboundRequestModal" onclick="if (event.target === this) closePmModal('createInboundRequestModal')">
+        <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
+            <form method="post" asp-page-handler="CreateInboundRequest" asp-route-id="@Model.InvoiceId">
+                <input type="hidden" name="receiptId" id="irReceiptIdInput" />
+                <div class="pm-head">
+                    <h5 class="pm-title">Tạo yêu cầu nhập kho (IR) từ PO <span id="irModalCodeText" style="font-family: monospace;"></span></h5>
+                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('createInboundRequestModal')">&times;</button>
+                </div>
+                <div class="pm-body">
+                    <div class="pm-grid">
+                        <div>
+                            <label class="pm-label">Yêu cầu thu mua được giao</label>
+                            <input type="text" class="pm-input" value="@Model.InvoiceCode" readonly tabindex="-1" />
+                        </div>
+                        <div>
+                            <label class="pm-label">Thuộc Phiếu mua hàng (PO)</label>
+                            <input type="text" id="irCodeInput" class="pm-input" readonly tabindex="-1" style="font-family: monospace; font-weight: 700;" />
+                        </div>
+                        <div class="pm-full">
+                            <label class="pm-label">Nhà cung cấp</label>
+                            <input type="text" id="irSupplierInput" class="pm-input" readonly tabindex="-1" />
+                        </div>
+                        <div>
+                            <label class="pm-label">Khối lượng giao đợt này (kg) <span style="color: #e53e3e;">*</span></label>
+                            <input type="number" name="deliveryQuantity" id="irDeliveryQtyInput" min="1" max="@PurchasePricing.MaxOrderQuantity" data-max="@PurchasePricing.MaxOrderQuantity" step="any" required class="pm-input" onkeydown="blockInvalidNumberKeys(event)" oninput="limitQuantityInput(this, @PurchasePricing.MaxOrderQuantity); updateIrTotalPreview();" />
+                            <span class="pm-hint" id="irQtyHint">Có thể nhập một phần để chia làm nhiều đợt giao (nhiều IR)</span>
+                        </div>
+                        <div>
+                            <label class="pm-label">Giá mua thực tế (VNĐ/kg)</label>
+                            <input type="text" id="irPriceInput" class="pm-input" readonly tabindex="-1" />
+                            <span class="pm-hint" id="irTotalHint">Thành tiền đợt giao này: 0 VNĐ</span>
+                        </div>
+                        <div>
+                            <label class="pm-label">Biển số xe <span style="color: #e53e3e;">*</span></label>
+                            <input type="text" name="licensePlate" id="irLicensePlateInput" maxlength="20" required class="pm-input" placeholder="Vd: 72C-184.92" />
+                        </div>
+                        <div>
+                            <label class="pm-label">Tên lái xe <span style="color: #e53e3e;">*</span></label>
+                            <input type="text" name="driverName" id="irDriverNameInput" maxlength="100" required class="pm-input" placeholder="Vd: Nguyễn Văn Tài" />
+                        </div>
+                        <div>
+                            <label class="pm-label">Thời gian giao hàng / nhập kho <span style="color: #e53e3e;">*</span></label>
+                            <input type="datetime-local" name="deliveryTime" id="irDeliveryTimeInput" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" required class="pm-input" />
+                            <span class="pm-hint">Không được chọn thời gian trong quá khứ</span>
+                        </div>
+                        <div>
+                            <label class="pm-label">Ghi chú đợt giao (nếu có)</label>
+                            <input type="text" name="deliveryNote" id="irDeliveryNoteInput" class="pm-input" placeholder="Vd: Xe giao đợt 1..." />
+                        </div>
+                    </div>
+                </div>
+                <div class="pm-foot">
+                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('createInboundRequestModal')">Hủy</button>
+                    <button type="submit" class="pm-btn-primary" style="background: #1e40af;">Xác nhận tạo yêu cầu nhập kho (IR)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- POPUP 3: NHẬP LÝ DO TỪ CHỐI ĐƠN MUA (REJECTION REASON - BƯỚC 3B) -->
+@if (Model.CanManagerReviewOrder)
+{
+    <div class="pm-overlay" id="rejectOrderModal" onclick="if (event.target === this) closePmModal('rejectOrderModal')">
+        <div class="pm-dialog" role="dialog" aria-modal="true" style="max-width: 480px;">
+            <form method="post" asp-page-handler="RejectOrder" asp-route-id="@Model.InvoiceId">
+                <input type="hidden" name="receiptId" id="rejectOrderReceiptId" />
+                <div class="pm-head">
+                    <h5 class="pm-title">Từ chối đơn mua <span id="rejectOrderCode" style="font-family: monospace;"></span></h5>
+                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('rejectOrderModal')">&times;</button>
+                </div>
+                <div class="pm-body">
+                    <label class="pm-label">Lý do từ chối (Rejection Reason) <span style="color: #e53e3e;">*</span></label>
+                    <textarea name="rejectionReason" rows="3" required class="pm-input" placeholder="Nhập lý do từ chối để Nhân viên thu mua kiểm tra và chỉnh sửa lại đơn mua..."></textarea>
+                </div>
+                <div class="pm-foot">
+                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('rejectOrderModal')">Hủy</button>
+                    <button type="submit" class="pm-btn-primary" style="background: #b91c1c;">Xác nhận từ chối</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- POPUP 4: CHI TIẾT PHIẾU MUA HÀNG (PURCHASE ORDER — PM-26xxx) -->
+<div class="pm-overlay" id="poDetailModal" onclick="if (event.target === this) closePmModal('poDetailModal')">
+    <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
+        <div class="pm-head">
+            <h5 class="pm-title">Chi tiết Phiếu mua hàng (PO) <span id="podCode" style="font-family: monospace;"></span></h5>
+            <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('poDetailModal')">&times;</button>
+        </div>
+        <div class="pm-body">
+            <div class="pm-grid" style="margin-bottom: 16px;">
+                <div><div style="@labelStyle">Nhà cung cấp</div><div id="podSupplier" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Trạng thái PO</div><div id="podStatus" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Tổng khối lượng đặt mua</div><div id="podQty" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Giá mua thực tế (VNĐ/kg)</div><div id="podPrice" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Tổng thành tiền PO (VNĐ)</div><div id="podTotal" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Đã tạo Yêu cầu nhập kho (IR)</div><div id="podReqIr" style="@valueStyle; color: #1e40af;"></div></div>
+                <div><div style="@labelStyle">Các mã IR thuộc PO này</div><div id="podIrCodes" style="@valueStyle; font-family: monospace;"></div></div>
+                <div><div style="@labelStyle">Đã nhập kho hoàn tất</div><div id="podRecIr" style="@valueStyle; color: #15803d;"></div></div>
+                <div><div style="@labelStyle">Người tạo</div><div id="podBy" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Thời điểm tạo</div><div id="podAt" style="@valueStyle"></div></div>
+                <div class="pm-full" id="podRejectionWrap" style="display: none;">
+                    <div style="padding: 8px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; font-size: 12px; color: #b91c1c;">
+                        <strong>Lý do từ chối (Rejection Reason):</strong> <span id="podRejection"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="pm-grid">
+                <div><div style="@labelStyle">Ảnh minh chứng / hàng hóa</div><a id="podScaleLink" target="_blank"><img id="podScale" alt="Ảnh minh chứng" style="width: 100%; border-radius: 8px; border: 1px solid #e2e8f0;" /></a></div>
+                <div id="podInvoiceWrap"><div style="@labelStyle">Hóa đơn</div><a id="podInvoiceLink" target="_blank"><img id="podInvoice" alt="Hóa đơn" style="width: 100%; border-radius: 8px; border: 1px solid #e2e8f0;" /></a></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- POPUP 5: CHI TIẾT YÊU CẦU NHẬP KHO (INBOUND REQUEST — IR-26xxx) -->
+<div class="pm-overlay" id="irDetailModal" onclick="if (event.target === this) closePmModal('irDetailModal')">
+    <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
+        <div class="pm-head">
+            <h5 class="pm-title">Chi tiết Yêu cầu nhập kho <span id="irdCode" style="font-family: monospace; color: #1e40af;"></span></h5>
+            <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('irDetailModal')">&times;</button>
+        </div>
+        <div class="pm-body">
+            <div class="pm-grid" style="margin-bottom: 16px;">
+                <div><div style="@labelStyle">Mã Yêu cầu nhập kho (IR)</div><div id="irdIrCode" style="@valueStyle; font-family: monospace; color: #1e40af;"></div></div>
+                <div><div style="@labelStyle">Thuộc Phiếu mua hàng (PO)</div><div id="irdPoCode" style="@valueStyle; font-family: monospace; color: #6d4d12;"></div></div>
+                <div><div style="@labelStyle">Nhà cung cấp</div><div id="irdSupplier" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Trạng thái IR</div><div id="irdStatus" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Khối lượng giao trên IR</div><div id="irdDeliveryQty" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Khối lượng cân thực tế tại kho</div><div id="irdImportedQty" style="@valueStyle; color: #15803d;"></div></div>
+                <div><div style="@labelStyle">Đơn giá (VNĐ/kg)</div><div id="irdPrice" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Thành tiền (VNĐ)</div><div id="irdTotal" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Biển số xe giao hàng</div><div id="irdLicensePlate" style="@valueStyle; color: #1e40af;"></div></div>
+                <div><div style="@labelStyle">Tên lái xe</div><div id="irdDriverName" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Thời gian giao hàng</div><div id="irdDeliveryTime" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Người tạo &amp; Thời điểm</div><div id="irdByAt" style="@valueStyle"></div></div>
+                <div><div style="@labelStyle">Phiếu nhập kho nguyên liệu (PNK)</div><div id="irdImportCode" style="@valueStyle; color: #1a4332;"></div></div>
+                <div><div style="@labelStyle">Thủ kho lập &amp; Manager duyệt</div><div id="irdImportByApproved" style="@valueStyle"></div></div>
+                <div class="pm-full" id="irdNoteWrap" style="display: none;">
+                    <div style="padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; color: #334155;">
+                        <strong>Ghi chú đợt giao:</strong> <span id="irdNote"></span>
+                    </div>
+                </div>
+                <div class="pm-full" id="irdRejectionWrap" style="display: none;">
+                    <div style="padding: 8px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; font-size: 12px; color: #b91c1c;">
+                        <strong>Lý do từ chối PNK:</strong> <span id="irdRejection"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="pm-grid">
+                <div><div style="@labelStyle">Hình ảnh cân / đối chiếu</div><a id="irdScaleLink" target="_blank"><img id="irdScale" alt="Ảnh cân" style="width: 100%; border-radius: 8px; border: 1px solid #e2e8f0;" /></a></div>
+                <div id="irdInvoiceWrap"><div style="@labelStyle">Hóa đơn</div><a id="irdInvoiceLink" target="_blank"><img id="irdInvoice" alt="Hóa đơn" style="width: 100%; border-radius: 8px; border: 1px solid #e2e8f0;" /></a></div>
+            </div>
+        </div>
+    </div>
+</div>
+

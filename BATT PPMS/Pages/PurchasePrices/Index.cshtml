@@ -71,7 +71,7 @@
                             <td style="padding: 14px 16px; text-align: right;">
                                 @if (m.Price.HasValue)
                                 {
-                                    <span style="font-size: 15px; font-weight: 800; color: #123329;">@m.Price.Value.ToString("N0") đ/@m.Unit</span>
+                                    <span style="font-size: 15px; font-weight: 800; color: #123329;">@PurchasePricing.FormatDot(m.Price.Value) đ/@m.Unit</span>
                                 }
                                 else
                                 {
@@ -151,9 +151,9 @@
                             <td style="padding: 12px 16px; white-space: nowrap;">@h.ChangedAt.ToString("dd/MM/yyyy HH:mm")</td>
                             <td style="padding: 12px 16px; font-weight: 700; color: #30483f;">@h.MaterialName</td>
                             <td style="padding: 12px 16px; text-align: right; color: #7a887f;">
-                                @(h.OldPrice.HasValue ? h.OldPrice.Value.ToString("N0") + " đ" : "—")
+                                @(h.OldPrice.HasValue ? PurchasePricing.FormatDot(h.OldPrice.Value) + " đ" : "—")
                             </td>
-                            <td style="padding: 12px 16px; text-align: right; font-weight: 800; color: #123329;">@h.NewPrice.ToString("N0") đ/@h.Unit</td>
+                            <td style="padding: 12px 16px; text-align: right; font-weight: 800; color: #123329;">@PurchasePricing.FormatDot(h.NewPrice) đ/@h.Unit</td>
                             <td style="padding: 12px 16px; text-align: right;">
                                 @if (!h.OldPrice.HasValue)
                                 {
@@ -165,7 +165,7 @@
                                     var pct = h.OldPrice.Value > 0 ? diff / h.OldPrice.Value * 100m : 0m;
                                     var up = diff > 0;
                                     <span style="font-weight: 700; color: @(up ? "#a55449" : "#356e51");">
-                                        @((up ? "▲ +" : "▼ ") + diff.ToString("N0")) đ
+                                        @((up ? "▲ +" : "▼ ") + PurchasePricing.FormatDot(diff)) đ
                                         <span style="font-weight: 600; font-size: 11px;">(@(up ? "+" : "")@pct.ToString("0.#")%)</span>
                                     </span>
                                 }
@@ -203,9 +203,10 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Giá thu mua mới (đ/<span id="priceUnit">kg</span>) <span style="color: #a55449;">*</span></label>
-                            <input type="number" name="newPrice" id="priceNew" class="form-control" min="1" max="@PurchasePricing.MaxUnitPrice" step="1" required
-                                   placeholder="Ví dụ: 25000" style="border-radius: 10px;" />
-                            <div style="font-size: 11px; color: #7a887f; margin-top: 4px;">Nhập số nguyên (đồng), không dùng dấu phân cách.</div>
+                            <input type="text" inputmode="numeric" name="newPrice" id="priceNew" class="form-control" required
+                                   maxlength="11" data-max="@PurchasePricing.MaxUnitPrice"
+                                   placeholder="Ví dụ: 25.000" autocomplete="off" oninput="formatIntegerPriceInput(this)" style="border-radius: 10px;" />
+                            <div style="font-size: 11px; color: #7a887f; margin-top: 4px;">Chỉ nhập số nguyên từ 1 đến @PurchasePricing.FormatDot(PurchasePricing.MaxUnitPrice) đồng, tự động đặt dấu chấm phân cách hàng nghìn (ví dụ: 25.000).</div>
                         </div>
                         <div class="mb-1">
                             <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Lý do thay đổi</label>
@@ -226,6 +227,27 @@
 
 @section Scripts {
     <script>
+        function formatDotNumber(val) {
+            var digits = String(val || '').replace(/\D/g, '').replace(/^0+/, '');
+            if (!digits) return '';
+            return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        function formatIntegerPriceInput(input) {
+            if (!input) return;
+            var maxLimit = Number(input.getAttribute('data-max')) || @PurchasePricing.MaxUnitPrice;
+            var maxDigits = String(maxLimit).length;
+            var digits = String(input.value || '').replace(/\D/g, '').replace(/^0+/, '');
+            if (!digits) {
+                input.value = '';
+                return;
+            }
+            if (digits.length > maxDigits || Number(digits) > maxLimit) {
+                digits = String(maxLimit);
+            }
+            input.value = formatDotNumber(digits);
+        }
+
         function openPriceModal(btn) {
             var price = btn.getAttribute('data-price');
             var unit = btn.getAttribute('data-unit') || 'kg';
@@ -234,7 +256,7 @@
             document.getElementById('priceMaterialName').innerText = btn.getAttribute('data-name');
             document.getElementById('priceUnit').innerText = unit;
             document.getElementById('priceCurrent').innerText = price
-                ? Number(price).toLocaleString('vi-VN') + ' đ/' + unit
+                ? formatDotNumber(Math.round(Number(price))) + ' đ/' + unit
                 : 'Chưa thiết lập';
             document.getElementById('priceNew').value = '';
             new bootstrap.Modal(document.getElementById('priceModal')).show();

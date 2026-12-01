@@ -8,7 +8,11 @@
     var viCulture = new CultureInfo("vi-VN");
 }
 
-<div class="space-y-5" style="max-width: 1400px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+@section Styles {
+    <link rel="stylesheet" href="~/css/purchase-flow.css" asp-append-version="true" />
+}
+
+<div class="space-y-5 pf-wide" style="width: 100%; max-width: none; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
 
     <!-- Breadcrumb -->
     <div style="font-size: 13px; color: #718096; margin-bottom: 8px;">
@@ -57,7 +61,7 @@
             @if (Model.CanCreateSubReceipt && Model.ActiveAssignedInvoices.Any())
             {
                 var firstActive = Model.ActiveAssignedInvoices.First();
-                <button type="button" class="btn" onclick="openQuickCreateReceiptModal(@firstActive.InvoiceId, '@firstActive.UnitPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)')" style="background: #193f35; color: #ffffff; border-radius: 8px; padding: 8px 18px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: none;">
+                <button type="button" class="btn" onclick="openQuickCreateReceiptModal(@firstActive.InvoiceId, '@firstActive.UnitPrice.ToString("0.##", CultureInfo.InvariantCulture)')" style="background: #193f35; color: #ffffff; border-radius: 8px; padding: 8px 18px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: none;">
                     <i class="bi bi-plus-lg" style="font-size: 13px;"></i>
                     <span>Tạo phiếu mua hàng</span>
                 </button>
@@ -67,12 +71,9 @@
 
     <!-- Main Card Container -->
     <div class="card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); overflow: hidden;">
-        
         <!-- Filter Bar -->
         <form id="filterForm" method="get" style="padding: 16px 20px; border-bottom: 1px solid #f1f5f9; background: #ffffff;">
             <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
-                
-                <!-- Search Box -->
                 <div style="position: relative; flex: 1; min-width: 260px; max-width: 360px;">
                     <i class="bi bi-search" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 14px;"></i>
                     <input type="text"
@@ -89,10 +90,7 @@
                     }
                 </div>
 
-                <!-- Dropdown Filters Group -->
                 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px;">
-                    
-                    <!-- Trạng thái -->
                     <div style="display: flex; flex-direction: column; gap: 4px;">
                         <label style="font-size: 11px; font-weight: 600; color: #64748b;">Trạng thái</label>
                         <select name="StatusFilter" onchange="this.form.submit()" class="form-select" style="min-width: 140px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
@@ -104,7 +102,6 @@
                         </select>
                     </div>
 
-                    <!-- Nhân viên thu mua -->
                     <div style="display: flex; flex-direction: column; gap: 4px;">
                         <label style="font-size: 11px; font-weight: 600; color: #64748b;">Nhân viên thu mua</label>
                         <select name="StaffFilter" onchange="this.form.submit()" class="form-select" style="min-width: 150px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
@@ -116,7 +113,6 @@
                         </select>
                     </div>
 
-                    <!-- Ngày -->
                     <div style="display: flex; flex-direction: column; gap: 4px;">
                         <label style="font-size: 11px; font-weight: 600; color: #64748b;">Ngày</label>
                         <select name="DateFilter" onchange="this.form.submit()" class="form-select" style="min-width: 120px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
@@ -162,24 +158,17 @@
                         @foreach (var o in Model.Orders)
                         {
                             <tr style="border-bottom: 1px solid #f8fafc; font-size: 13px; color: #1e293b;">
-                                <!-- Mã phiếu badge -->
                                 <td style="padding: 14px 20px; border: none;">
                                     <div style="display: inline-flex; align-items: center; background: #faf4e8; border: 1px solid #ecdcc0; border-left: 4px solid #c88a2e; border-radius: 4px; padding: 3px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #6d4d12; letter-spacing: 0.02em;">
                                         @o.InvoiceCode
                                     </div>
                                 </td>
-
-                                <!-- Khối lượng cần -->
                                 <td style="padding: 14px 20px; border: none; font-weight: 500;">
                                     @o.PlannedQuantity.ToString("N0", viCulture) kg
                                 </td>
-
-                                <!-- Giá trần -->
                                 <td style="padding: 14px 20px; border: none; font-weight: 500;">
                                     @o.UnitPrice.ToString("N0", viCulture) VNĐ
                                 </td>
-
-                                <!-- Nhân viên được giao & ghi chú từng người -->
                                 <td style="padding: 14px 20px; border: none; font-weight: 500;">
                                     @if (o.StaffAssignments.Any())
                                     {
@@ -203,13 +192,9 @@
                                         @o.CreatedByName
                                     }
                                 </td>
-
-                                <!-- Đã cân -->
                                 <td style="padding: 14px 20px; border: none; font-weight: 500;">
                                     @o.WeighedQuantity.ToString("N0", viCulture) kg
                                 </td>
-
-                                <!-- Trạng thái badge -->
                                 <td style="padding: 14px 20px; border: none;">
                                     @if (o.StatusBadgeType == "procuring")
                                     {
@@ -254,8 +239,6 @@
                                         </span>
                                     }
                                 </td>
-
-                                <!-- Thao tác -->
                                 <td style="padding: 14px 20px; border: none;">
                                     <div style="display: inline-flex; align-items: center; gap: 6px;">
                                         <a href="/PurchaseInvoices/Detail?id=@o.InvoiceId"
@@ -270,7 +253,7 @@
                                             var remQty = Math.Max(0m, o.PlannedQuantity - o.WeighedQuantity);
                                             <button type="button"
                                                     title="Tạo phiếu mua hàng trên yêu cầu thu mua @o.InvoiceCode (còn lại @remQty.ToString("N0", viCulture) kg)"
-                                                    onclick="openQuickCreateReceiptModal(@o.InvoiceId, '@o.UnitPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)', '@remQty.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)')"
+                                                    onclick="openQuickCreateReceiptModal(@o.InvoiceId, '@o.UnitPrice.ToString("0.##", CultureInfo.InvariantCulture)', '@remQty.ToString("0.##", CultureInfo.InvariantCulture)')"
                                                     style="display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #193f35; background: #193f35; color: #ffffff; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;">
                                                 <i class="bi bi-plus-lg"></i>
                                                 <span>Tạo phiếu mua hàng</span>
@@ -285,7 +268,7 @@
                                                 <button type="button"
                                                         title="Chỉnh sửa yêu cầu thu mua @o.InvoiceCode (chưa có phiếu mua hàng)"
                                                         data-assignments="@o.StaffAssignmentsJson"
-                                                        onclick="openEditPlanModal(this, @o.InvoiceId, '@o.InvoiceCode', '@o.PlannedQuantity.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)', '@o.UnitPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)')"
+                                                        onclick="openEditPlanModal(this, @o.InvoiceId, '@o.InvoiceCode', '@o.PlannedQuantity.ToString("0.##", CultureInfo.InvariantCulture)', '@o.UnitPrice.ToString("0.##", CultureInfo.InvariantCulture)')"
                                                         style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #1e40af; cursor: pointer; font-size: 14px;">
                                                     <i class="bi bi-pencil-square"></i>
                                                 </button>
@@ -325,12 +308,10 @@
 
         <!-- Footer: Pagination & Page size -->
         <div style="padding: 14px 20px; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: #ffffff;">
-            <!-- Count info -->
             <div style="font-size: 12px; color: #64748b;">
                 Hiển thị @Model.DisplayFrom–@Model.DisplayTo trong @Model.TotalItems kết quả
             </div>
 
-            <!-- Page Size & Navigation Controls -->
             <div style="display: flex; align-items: center; gap: 16px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 12px; color: #64748b;">Số dòng</span>
@@ -367,260 +348,21 @@
     </div>
 </div>
 
-
-@if (Model.CanCreateOrder)
-{
-<!-- POPUP: TẠO YÊU CẦU THU MUA -->
-<div class="pm-overlay" id="createPlanModal" onclick="if (event.target === this) closePmModal('createPlanModal')">
-    <div class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="createPlanTitle">
-        <form method="post" asp-page-handler="CreatePurchasePlan">
-            <input type="hidden" name="materialId" value="@Model.DefaultMaterialId" />
-
-            <div class="pm-head">
-                <h5 class="pm-title" id="createPlanTitle">Tạo yêu cầu thu mua</h5>
-                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('createPlanModal')">&times;</button>
-            </div>
-
-            <div class="pm-body">
-                <div class="pm-grid">
-                    <div>
-                        <label class="pm-label" for="plannedWeightInput">Khối lượng cần mua <span style="color: #e53e3e;">*</span></label>
-                        <input type="number" name="plannedWeight" id="plannedWeightInput" min="1" step="any" placeholder="40000" required class="pm-input" />
-                        <span class="pm-hint">kg</span>
-                    </div>
-                    <div>
-                        <label class="pm-label" for="ceilingPriceInput">Giá trần <span style="color: #e53e3e;">*</span></label>
-                        <input type="number" name="ceilingPrice" id="ceilingPriceInput" value="@Model.CurrentCeilingPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" readonly tabindex="-1" class="pm-input" />
-                        <span class="pm-hint">VNĐ / kg</span>
-                    </div>
-
-                    <div class="pm-full" style="font-size: 11px; color: #166534; background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 6px; padding: 6px 10px;">
-                        <i class="bi bi-info-circle-fill"></i> Giá trần tự động lấy từ <strong>Giá Thu mua Nguyên liệu</strong> hiện hành (@Model.CurrentCeilingPrice.ToString("N0") VNĐ/kg cho <em>@Model.DefaultMaterialName</em>).
-                    </div>
-
-                    <div class="pm-full">
-                        <label class="pm-label">Nhân viên thu mua được phân công (có thể chọn nhiều nhân viên) <span style="color: #e53e3e;">*</span></label>
-                        <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; max-height: 240px; overflow-y: auto; background: #ffffff; display: flex; flex-direction: column; gap: 10px;">
-                            @if (!Model.PurchasingStaffs.Any())
-                            {
-                                <span style="font-size: 12px; color: #94a3b8;">Chưa có nhân viên thu mua (Purchasing Staff) nào đang hoạt động.</span>
-                            }
-                            @for (int i = 0; i < Model.PurchasingStaffs.Count; i++)
-                            {
-                                var staff = Model.PurchasingStaffs[i];
-                                var isChecked = i == 0;
-                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc;">
-                                    <label for="staffCheck_@staff.UserId" style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; color: #1e293b; font-weight: 600;">
-                                        <input type="checkbox" name="assignedStaffIds" id="staffCheck_@staff.UserId" class="create-staff-check" value="@staff.UserId" @(isChecked ? "checked" : "")
-                                               onchange="toggleStaffNoteBox('staffNoteWrap_@staff.UserId', this.checked, 'createStaffError')"
-                                               style="width: 17px; height: 17px; margin: 0; cursor: pointer;" />
-                                        <span>@staff.FullName</span>
-                                    </label>
-                                    <div id="staffNoteWrap_@staff.UserId" style="margin-top: 8px; display: @(isChecked ? "block" : "none");">
-                                        <input type="text" name="staffNote_@staff.UserId" class="pm-input" style="height: 36px; font-size: 12.5px;"
-                                               placeholder="Ghi chú phân chia cho @staff.FullName (VD: Mua 20.000 kg từ NCC A...)" />
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                        <div id="createStaffError" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 12px; font-weight: 500;">
-                            <i class="bi bi-exclamation-circle-fill me-1"></i> Vui lòng chọn ít nhất 1 nhân viên thu mua được phân công.
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="pm-foot">
-                <button type="button" class="pm-btn-cancel" onclick="closePmModal('createPlanModal')">Hủy</button>
-                <button type="submit" class="pm-btn-primary" onclick="return validateStaffSelection('.create-staff-check', 'createStaffError')">Gửi phiếu</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- POPUP: CHỈNH SỬA YÊU CẦU THU MUA (KHI CHƯA CÓ PHIẾU MUA HÀNG) -->
-<div class="pm-overlay" id="editPlanModal" onclick="if (event.target === this) closePmModal('editPlanModal')">
-    <div class="pm-dialog" role="dialog" aria-modal="true">
-        <form method="post" asp-page-handler="UpdatePurchasePlan">
-            <input type="hidden" name="invoiceId" id="editInvoiceIdInput" />
-            <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-            <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-            <input type="hidden" name="StaffFilter" value="@Model.StaffFilter" />
-            <input type="hidden" name="DateFilter" value="@Model.DateFilter" />
-            <input type="hidden" name="PageSize" value="@Model.PageSize" />
-            <input type="hidden" name="CurrentPage" value="@Model.CurrentPage" />
-
-            <div class="pm-head">
-                <h5 class="pm-title">Chỉnh sửa yêu cầu thu mua <span id="editInvoiceCodeText" style="font-family: monospace;"></span></h5>
-                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('editPlanModal')">&times;</button>
-            </div>
-
-            <div class="pm-body">
-                <div class="pm-grid">
-                    <div>
-                        <label class="pm-label" for="editPlannedWeightInput">Khối lượng cần mua <span style="color: #e53e3e;">*</span></label>
-                        <input type="number" name="plannedWeight" id="editPlannedWeightInput" min="1" step="any" required class="pm-input" />
-                        <span class="pm-hint">kg</span>
-                    </div>
-                    <div>
-                        <label class="pm-label" for="editCeilingPriceInput">Giá trần <span style="color: #e53e3e;">*</span></label>
-                        <input type="number" id="editCeilingPriceInput" readonly tabindex="-1" class="pm-input" />
-                        <span class="pm-hint">VNĐ / kg (chỉ đọc)</span>
-                    </div>
-
-                    <div class="pm-full">
-                        <label class="pm-label">Nhân viên thu mua được phân công (có thể chọn nhiều nhân viên) <span style="color: #e53e3e;">*</span></label>
-                        <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; max-height: 240px; overflow-y: auto; background: #ffffff; display: flex; flex-direction: column; gap: 10px;">
-                            @for (int i = 0; i < Model.PurchasingStaffs.Count; i++)
-                            {
-                                var staff = Model.PurchasingStaffs[i];
-                                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc;">
-                                    <label for="editStaffCheck_@staff.UserId" style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; color: #1e293b; font-weight: 600;">
-                                        <input type="checkbox" name="assignedStaffIds" id="editStaffCheck_@staff.UserId" class="edit-staff-check" value="@staff.UserId"
-                                               onchange="toggleStaffNoteBox('editStaffNoteWrap_@staff.UserId', this.checked, 'editStaffError')"
-                                               style="width: 17px; height: 17px; margin: 0; cursor: pointer;" />
-                                        <span>@staff.FullName</span>
-                                    </label>
-                                    <div id="editStaffNoteWrap_@staff.UserId" style="margin-top: 8px; display: none;">
-                                        <input type="text" name="editStaffNote_@staff.UserId" id="editStaffNoteInput_@staff.UserId" class="pm-input" style="height: 36px; font-size: 12.5px;"
-                                               placeholder="Ghi chú phân chia cho @staff.FullName (VD: Mua 20.000 kg từ NCC A...)" />
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                        <div id="editStaffError" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 12px; font-weight: 500;">
-                            <i class="bi bi-exclamation-circle-fill me-1"></i> Vui lòng chọn ít nhất 1 nhân viên thu mua được phân công.
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="pm-foot">
-                <button type="button" class="pm-btn-cancel" onclick="closePmModal('editPlanModal')">Hủy</button>
-                <button type="submit" class="pm-btn-primary" onclick="return validateStaffSelection('.edit-staff-check', 'editStaffError')">Lưu thay đổi</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- POPUP: XÁC NHẬN XÓA YÊU CẦU THU MUA -->
-<div class="pm-overlay" id="deletePlanModal" onclick="if (event.target === this) closePmModal('deletePlanModal')">
-    <div class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="deletePlanTitle" style="max-width: 440px;">
-        <form method="post" asp-page-handler="DeletePurchasePlan">
-            <input type="hidden" name="invoiceId" id="deleteInvoiceIdInput" />
-            <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
-            <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
-            <input type="hidden" name="StaffFilter" value="@Model.StaffFilter" />
-            <input type="hidden" name="DateFilter" value="@Model.DateFilter" />
-            <input type="hidden" name="PageSize" value="@Model.PageSize" />
-            <input type="hidden" name="CurrentPage" value="@Model.CurrentPage" />
-
-            <div class="pm-head">
-                <h5 class="pm-title" id="deletePlanTitle" style="display: flex; align-items: center; gap: 10px;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
-                        <i class="bi bi-exclamation-triangle-fill"></i>
-                    </span>
-                    <span>Xác nhận xóa yêu cầu thu mua</span>
-                </h5>
-                <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('deletePlanModal')">&times;</button>
-            </div>
-
-            <div class="pm-body">
-                <p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0;">
-                    Bạn có chắc chắn muốn xóa yêu cầu thu mua
-                    <span id="deleteInvoiceCodeBadge" style="display: inline-flex; align-items: center; background: #faf4e8; border: 1px solid #ecdcc0; border-left: 3px solid #c88a2e; border-radius: 4px; padding: 1px 7px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: #6d4d12; margin: 0 2px;"></span>
-                    (<strong id="deletePlannedQtyText"></strong> kg)?
-                </p>
-                <div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; font-size: 12px; color: #991b1b;">
-                    Hành động này sẽ xóa vĩnh viễn yêu cầu thu mua khỏi hệ thống và không thể hoàn tác.
-                </div>
-            </div>
-
-            <div class="pm-foot">
-                <button type="button" class="pm-btn-cancel" onclick="closePmModal('deletePlanModal')">Hủy</button>
-                <button type="submit" class="pm-btn-primary" style="background: #b91c1c; display: inline-flex; align-items: center; gap: 6px;">
-                    <i class="bi bi-trash"></i>
-                    <span>Xóa yêu cầu</span>
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-}
-
-<!-- POPUP: TẠO NHANH PHIẾU MUA HÀNG NGAY TRÊN MÀN HÌNH DANH SÁCH (CHỈ DÀNH CHO PURCHASING STAFF) -->
-@if (Model.CanCreateSubReceipt)
-{
-    <div class="pm-overlay" id="quickCreateReceiptModal" onclick="if (event.target === this) closePmModal('quickCreateReceiptModal')">
-        <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
-            <form method="post" asp-page="/PurchaseInvoices/Detail" asp-page-handler="CreateReceipt" enctype="multipart/form-data">
-                <input type="hidden" name="returnToIndex" value="true" />
-                <div class="pm-head">
-                    <h5 class="pm-title">Tạo phiếu mua hàng</h5>
-                    <button type="button" class="pm-close" aria-label="Đóng" onclick="closePmModal('quickCreateReceiptModal')">&times;</button>
-                </div>
-                <div class="pm-body">
-                    <div class="pm-grid">
-                        <div>
-                            <label class="pm-label">Yêu cầu thu mua được giao <span style="color: #e53e3e;">*</span></label>
-                            <select name="invoiceId" id="quickInvoiceIdSelect" class="pm-input" required onchange="onQuickInvoiceChange(this)">
-                                @foreach (var inv in Model.ActiveAssignedInvoices)
-                                {
-                                    var rem = Math.Max(0m, inv.PlannedQuantity - inv.WeighedQuantity);
-                                    <option value="@inv.InvoiceId"
-                                            data-ceiling="@inv.UnitPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                                            data-remaining="@rem.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
-                                        @inv.InvoiceCode (Còn lại: @rem.ToString("N0", viCulture) / @inv.PlannedQuantity.ToString("N0", viCulture) kg — Giá trần: @inv.UnitPrice.ToString("N0", viCulture) VNĐ/kg)
-                                    </option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="pm-label">Nhà cung cấp <span style="color: #e53e3e;">*</span></label>
-                            <select name="supplierId" class="pm-input" required>
-                                <option value="">Chọn...</option>
-                                @foreach (var s in Model.ActiveSuppliers)
-                                {
-                                    <option value="@s.SupplierId">@s.Name</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="pm-label">Khối lượng ước tính <span style="color: #e53e3e;">*</span></label>
-                            <input type="number" name="weighedQuantity" id="quickWeighedQtyInput" min="1" step="any" placeholder="Vd: 5000" required class="pm-input" />
-                            <span class="pm-hint" id="quickRemainingHint">kg (tối đa bằng khối lượng còn lại của yêu cầu thu mua)</span>
-                        </div>
-                        <div>
-                            <label class="pm-label">Giá mua thực tế <span style="color: #e53e3e;">*</span></label>
-                            <input type="number" name="actualPrice" id="quickActualPriceInput" min="1" step="any" required class="pm-input" />
-                            <span class="pm-hint" id="quickCeilingHint">VNĐ / kg (tối đa theo giá trần của yêu cầu thu mua)</span>
-                        </div>
-                        <div class="pm-full">
-                            <label class="pm-label">Ảnh minh chứng / hàng hóa <span style="color: #e53e3e;">*</span></label>
-                            <input type="file" name="scalePhoto" id="quickScalePhotoInput" accept="image/*" required class="pm-input" />
-                            <span class="pm-hint">Có thể chọn tệp, kéo-thả ảnh hoặc bấm Ctrl+V để dán ảnh</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="pm-foot">
-                    <button type="button" class="pm-btn-cancel" onclick="closePmModal('quickCreateReceiptModal')">Hủy</button>
-                    <button type="submit" class="pm-btn-primary">Gửi đơn mua chờ Manager duyệt</button>
-                </div>
-            </form>
-        </div>
-    </div>
-}
+<!-- Các Popup Modal tách riêng tại _IndexModals.cshtml -->
+<partial name="_IndexModals" model="Model" />
 
 @section Scripts {
+    <script src="~/js/purchase-flow.js" asp-append-version="true"></script>
     <script>
         function openCreatePlanModal() {
             var errBox = document.getElementById('createStaffError');
             if (errBox) errBox.style.display = 'none';
-            document.getElementById('createPlanModal').classList.add('open');
+            openPmModal('createPlanModal');
             document.getElementById('plannedWeightInput').focus();
         }
 
         function openQuickCreateReceiptModal(invoiceId, ceilingPrice, remainingQty) {
+            clearInputImage('quickScalePhotoInput', 'quickScalePreviewWrap', 'quickScalePreviewImg', 'quickScalePreviewName');
             var select = document.getElementById('quickInvoiceIdSelect');
             if (select && invoiceId) {
                 select.value = invoiceId;
@@ -630,12 +372,11 @@
             }
             var priceInput = document.getElementById('quickActualPriceInput');
             if (priceInput && ceilingPrice) {
-                priceInput.value = ceilingPrice;
-                priceInput.max = ceilingPrice;
+                priceInput.value = formatDotNumber(Math.round(Number(ceilingPrice)));
             }
             var hint = document.getElementById('quickCeilingHint');
             if (hint && ceilingPrice) {
-                hint.innerText = 'VNĐ / kg (tối đa giá trần ' + Number(ceilingPrice).toLocaleString('vi-VN') + ' VNĐ/kg)';
+                hint.innerText = 'VNĐ / kg (tối đa giá trần ' + formatDotNumber(Math.round(Number(ceilingPrice))) + ' VNĐ/kg)';
             }
             var qtyInput = document.getElementById('quickWeighedQtyInput');
             if (qtyInput && remainingQty) {
@@ -645,7 +386,7 @@
             if (remHint && remainingQty) {
                 remHint.innerText = 'kg (còn lại tối đa ' + Number(remainingQty).toLocaleString('vi-VN') + ' kg)';
             }
-            document.getElementById('quickCreateReceiptModal').classList.add('open');
+            openPmModal('quickCreateReceiptModal');
             if (qtyInput) qtyInput.focus();
         }
 
@@ -656,12 +397,11 @@
             var remaining = opt.getAttribute('data-remaining');
             var priceInput = document.getElementById('quickActualPriceInput');
             if (priceInput && ceiling) {
-                priceInput.value = ceiling;
-                priceInput.max = ceiling;
+                priceInput.value = formatDotNumber(Math.round(Number(ceiling)));
             }
             var hint = document.getElementById('quickCeilingHint');
             if (hint && ceiling) {
-                hint.innerText = 'VNĐ / kg (tối đa giá trần ' + Number(ceiling).toLocaleString('vi-VN') + ' VNĐ/kg)';
+                hint.innerText = 'VNĐ / kg (tối đa giá trần ' + formatDotNumber(Math.round(Number(ceiling))) + ' VNĐ/kg)';
             }
             var qtyInput = document.getElementById('quickWeighedQtyInput');
             if (qtyInput && remaining) {
@@ -673,7 +413,6 @@
             }
         }
 
-        // Hỗ trợ dán ảnh trực tiếp (Ctrl+V) vào popup Tạo phiếu con ngoài danh sách
         document.addEventListener('paste', function (e) {
             var modal = document.getElementById('quickCreateReceiptModal');
             if (!modal || !modal.classList.contains('open')) return;
@@ -688,6 +427,7 @@
                         var scaleInput = document.getElementById('quickScalePhotoInput');
                         if (scaleInput) {
                             scaleInput.files = dt.files;
+                            previewInputImage(scaleInput, 'quickScalePreviewWrap', 'quickScalePreviewImg', 'quickScalePreviewName');
                         }
                     }
                     break;
@@ -721,7 +461,7 @@
             document.getElementById('deleteInvoiceIdInput').value = invoiceId;
             document.getElementById('deleteInvoiceCodeBadge').innerText = invoiceCode;
             document.getElementById('deletePlannedQtyText').innerText = plannedQtyText || '0';
-            document.getElementById('deletePlanModal').classList.add('open');
+            openPmModal('deletePlanModal');
         }
 
         function openEditPlanModal(btnEl, invoiceId, invoiceCode, plannedQty, ceilingPrice) {
@@ -730,7 +470,7 @@
             document.getElementById('editInvoiceIdInput').value = invoiceId;
             document.getElementById('editInvoiceCodeText').innerText = invoiceCode;
             document.getElementById('editPlannedWeightInput').value = plannedQty;
-            document.getElementById('editCeilingPriceInput').value = ceilingPrice;
+            document.getElementById('editCeilingPriceInput').value = formatDotNumber(Math.round(Number(ceilingPrice)));
 
             var assignedList = [];
             try {
@@ -752,22 +492,8 @@
                 }
             });
 
-            document.getElementById('editPlanModal').classList.add('open');
+            openPmModal('editPlanModal');
         }
-
-        function closePmModal(id) {
-            var el = document.getElementById(id);
-            if (el) el.classList.remove('open');
-        }
-
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                closePmModal('createPlanModal');
-                closePmModal('editPlanModal');
-                closePmModal('deletePlanModal');
-                closePmModal('quickCreateReceiptModal');
-            }
-        });
 
         function changePageSize(size) {
             var form = document.getElementById('filterForm');

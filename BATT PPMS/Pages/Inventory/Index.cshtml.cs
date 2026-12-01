@@ -108,7 +108,8 @@ namespace BATT_PPMS.Pages.Inventory
 
             if (IsWarehouseStaff && Request.Query.ContainsKey("UsageStatusFilter"))
                 return RedirectToPage("/Warehouse/Consumption", new { StatusFilter = Request.Query["UsageStatusFilter"].ToString(), pageNumber = Request.Query["usagePageNumber"].ToString() });
-            if (Tab != "finished") Tab = "raw";
+            // Nhân viên thu mua chỉ được xem Kho nguyên liệu thô (chỉ đọc, không xem Kho thành phẩm)
+            if (IsPurchasingStaff || Tab != "finished") Tab = "raw";
 
             if (Tab == "finished")
             {

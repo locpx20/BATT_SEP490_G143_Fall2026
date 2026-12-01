@@ -436,7 +436,7 @@
 </style>
 }
 
-<div class="space-y-6">
+<div class="space-y-6 machines-page">
 
     <!-- Alerts / Messages -->
     @if (!string.IsNullOrEmpty(Model.SuccessMessage))
@@ -559,7 +559,7 @@
                        name="SearchTerm"
                        value="@Model.SearchTerm"
                        placeholder="Tìm theo mã máy, tên thiết bị, hãng sản xuất..."
-                       class="form-control"
+                       class="form-control machines-search-input"
                        style="padding-left: 36px; border-radius: 10px; font-size: 12px; border: 1px solid #e1e5da; background: #fffefa;" />
                 @if (!string.IsNullOrEmpty(Model.SearchTerm))
                 {
@@ -571,7 +571,7 @@
 
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 12px; color: #7a887f; font-weight: 600;">Công đoạn:</span>
+                    <span style="font-size: 12px; color: #7a887f; font-weight: 600; white-space: nowrap;">Công đoạn:</span>
                     <select name="ProcessFilter" onchange="this.form.submit()" class="form-select" style="font-size: 12px; border-radius: 8px; padding: 6px 12px; border: 1px solid #e1e5da; background: #fffefa;">
                         <option value="ALL" selected="@(Model.ProcessFilter == "ALL" || string.IsNullOrEmpty(Model.ProcessFilter))">Tất cả công đoạn</option>
                         @foreach (var p in Model.ProcessNames)
@@ -582,7 +582,7 @@
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 12px; color: #7a887f; font-weight: 600;">Trạng thái:</span>
+                    <span style="font-size: 12px; color: #7a887f; font-weight: 600; white-space: nowrap;">Trạng thái:</span>
                     <select name="StatusFilter" onchange="this.form.submit()" class="form-select" style="font-size: 12px; border-radius: 8px; padding: 6px 12px; border: 1px solid #e1e5da; background: #fffefa;">
                         <option value="ALL" selected="@(Model.StatusFilter == "ALL" || string.IsNullOrEmpty(Model.StatusFilter))">Tất cả trạng thái</option>
                         <option value="Active" selected="@(Model.StatusFilter == "Active")">Đang hoạt động</option>

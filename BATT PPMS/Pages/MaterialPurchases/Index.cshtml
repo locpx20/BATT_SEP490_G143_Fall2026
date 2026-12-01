@@ -198,8 +198,9 @@
                     <div class="modal-body" style="padding: 20px;">
                         <p style="font-size: 12px; color: #52675d;"><strong id="purchasedLabel"></strong><br />Nhân viên bảo trì sẽ được thông báo để tiếp tục sửa chữa.</p>
                         <div class="mb-3">
-                            <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Tổng chi phí </label>
-                            <input type="number" name="totalCost" min="0" step="1000" class="form-control" style="font-size: 12px; border-radius: 10px;" />
+                            <label class="form-label" for="totalCostDisplay" style="font-size: 12px; font-weight: 700; color: #243d35;">Tổng chi phí </label>
+                            <input type="text" inputmode="numeric" id="totalCostDisplay" autocomplete="off" placeholder="Vd: 1.500.000" class="form-control" style="font-size: 12px; border-radius: 10px;" />
+                            <input type="hidden" name="totalCost" id="totalCostValue" />
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="invoiceImageInput" style="font-size: 12px; font-weight: 700; color: #243d35;">Ảnh hoá đơn (nếu có)</label>
@@ -216,7 +217,7 @@
                             </div>
                         </div>
                         <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Ghi chú </label>
-                        <textarea name="note" rows="3" maxlength="300" class="form-control" style="font-size: 12px; border-radius: 10px;" placeholder="Nhà cung cấp, thời gian giao, vị trí để vật tư..."></textarea>
+                        <textarea name="note" rows="3" maxlength="1500" class="form-control" style="font-size: 12px; border-radius: 10px;" placeholder="Nhà cung cấp, thời gian giao, vị trí để vật tư..."></textarea>
                     </div>
                     <div class="modal-footer" style="border-top: 1px solid #efefe7; padding: 12px 20px;">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="border-radius: 8px; font-size: 12px;">Hủy bỏ</button>
@@ -240,7 +241,7 @@
                     <div class="modal-body" style="padding: 20px;">
                         <p style="font-size: 12px; color: #52675d;"><strong id="rejectLabel"></strong></p>
                         <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Lý do từ chối <span style="color: #a55449;">*</span></label>
-                        <textarea name="reason" rows="3" maxlength="300" required class="form-control" style="font-size: 12px; border-radius: 10px;"></textarea>
+                        <textarea name="reason" rows="3" maxlength="1500" required class="form-control" style="font-size: 12px; border-radius: 10px;"></textarea>
                     </div>
                     <div class="modal-footer" style="border-top: 1px solid #efefe7; padding: 12px 20px;">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="border-radius: 8px; font-size: 12px;">Hủy bỏ</button>
@@ -301,10 +302,42 @@
                 clearBtn.addEventListener('click', clearInvoicePreview);
             }
 
+            var totalCostDisplay = document.getElementById('totalCostDisplay');
+            var totalCostValue = document.getElementById('totalCostValue');
+
+            function formatGroupedDigits(raw) {
+                var digits = (raw || '').replace(/\D/g, '').slice(0, 25);
+                return {
+                    digits: digits,
+                    formatted: digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+                };
+            }
+
+            if (totalCostDisplay && totalCostValue) {
+                totalCostDisplay.addEventListener('input', function () {
+                    var start = totalCostDisplay.selectionStart || 0;
+                    var digitsBeforeCursor = totalCostDisplay.value.slice(0, start).replace(/\D/g, '').length;
+                    var res = formatGroupedDigits(totalCostDisplay.value);
+                    totalCostDisplay.value = res.formatted;
+                    totalCostValue.value = res.digits;
+
+                    // Đặt lại con trỏ theo đúng số chữ số trước con trỏ
+                    var newPos = 0;
+                    var seenDigits = 0;
+                    while (newPos < res.formatted.length && seenDigits < digitsBeforeCursor) {
+                        if (/\d/.test(res.formatted.charAt(newPos))) seenDigits++;
+                        newPos++;
+                    }
+                    totalCostDisplay.setSelectionRange(newPos, newPos);
+                });
+            }
+
             document.querySelectorAll('.js-purchased').forEach(function (b) {
                 b.addEventListener('click', function () {
                     document.getElementById('purchasedId').value = b.dataset.id;
                     document.getElementById('purchasedLabel').textContent = b.dataset.label;
+                    if (totalCostDisplay) totalCostDisplay.value = '';
+                    if (totalCostValue) totalCostValue.value = '';
                     clearInvoicePreview();
                 });
             });

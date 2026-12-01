@@ -100,6 +100,10 @@
         {
             @await Component.InvokeAsync("WarehouseNavigation", new { activePage = ap })
         }
+        else if (roleName is BATT_PPMS.Helpers.RoleConstants.Manager or BATT_PPMS.Helpers.RoleConstants.MaintenanceStaff or BATT_PPMS.Helpers.RoleConstants.Owner)
+        {
+            @await Component.InvokeAsync("RoleNavigation", new { roleName, activePage = ap })
+        }
         else if (BATT_PPMS.Helpers.RoleViews.Folder(roleName) is string roleFolder)
         {
             <partial name="@($"~/Pages/Shared/Roles/{roleFolder}/_Navigation.cshtml")" model="ap" />

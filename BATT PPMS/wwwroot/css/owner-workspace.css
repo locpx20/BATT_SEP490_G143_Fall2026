@@ -7,6 +7,24 @@
 .owner-nav-details summary .bi-chevron-down { margin-left: auto; font-size: 10px; }
 .owner-nav-details > a { margin-left: 18px; font-size: 12px !important; }
 .owner-nav-details[open] > summary .bi-chevron-down { transform: rotate(180deg); }
+.nav-notice-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    margin-left: auto;
+    border-radius: 999px;
+    background: #dfc983;
+    color: #193f35;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.nav-notice-count[hidden] { display: none !important; }
+.owner-nav-details summary .nav-notice-count + .bi-chevron-down { margin-left: 6px; }
 .owner-workspace .topbar { box-shadow: none; }
 /* Shared Bootstrap detail windows must remain overlays for the read-only Owner view. */
 .owner-workspace .modal { display: none; position: fixed; inset: 0; z-index: 1055; overflow-x: clip; overflow-y: auto; }

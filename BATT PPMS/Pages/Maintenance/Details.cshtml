@@ -314,7 +314,7 @@
                                     </div>
                                 </template>
                                 <button type="button" id="matAdd" class="btn btn-outline-secondary btn-sm rf-btn-sm" style="margin-top: 10px;"><i class="bi bi-plus-lg"></i> Thêm vật tư</button>
-                                <textarea name="note" rows="2" maxlength="300" class="form-control" style="font-size: 12px; border-radius: 10px; margin-top: 12px;" placeholder="Ghi chú cho Quản lý (quy cách, nhà cung cấp gợi ý, mức khẩn...)"></textarea>
+                                <textarea name="note" rows="2" maxlength="1500" class="form-control" style="font-size: 12px; border-radius: 10px; margin-top: 12px;" placeholder="Ghi chú cho Quản lý (quy cách, nhà cung cấp gợi ý, mức khẩn...)"></textarea>
                                 <button type="button" class="btn btn-warning btn-sm" style="border-radius: 8px; font-size: 12px; font-weight: 700; margin-top: 12px;"
                                         data-bs-toggle="modal" data-bs-target="#confirmPurchaseModal">
                                     <i class="bi bi-cart-plus"></i> Gửi yêu cầu mua vật tư
@@ -434,7 +434,7 @@
                     {
                         <form method="post" asp-page-handler="Confirm" asp-route-id="@it.RequestId" style="display: grid; gap: 8px;">
                             <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35; margin: 0;">Ghi chú (không bắt buộc)</label>
-                            <textarea name="note" rows="2" maxlength="500" class="form-control" style="font-size: 12px; border-radius: 10px;" placeholder="Ví dụ: Sẽ có mặt kiểm tra lúc 14h..."></textarea>
+                            <textarea name="note" rows="2" maxlength="1500" class="form-control" style="font-size: 12px; border-radius: 10px;" placeholder="Ví dụ: Sẽ có mặt kiểm tra lúc 14h..."></textarea>
                             <button type="submit" class="btn btn-success" style="border-radius: 10px; font-weight: 700;">
                                 <i class="bi bi-hand-thumbs-up"></i> Xác nhận nhận việc
                             </button>
@@ -574,7 +574,7 @@
                         </div>
                         <div class="mb-1">
                             <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Hướng dẫn / ghi chú cho nhân viên bảo trì</label>
-                            <textarea name="note" rows="3" maxlength="300" class="form-control" style="font-size: 12px; border-radius: 10px;"
+                            <textarea name="note" rows="3" maxlength="1500" class="form-control" style="font-size: 12px; border-radius: 10px;"
                                       placeholder="Ví dụ: Ưu tiên kiểm tra ổ bi trục quay trước ca chiều...">@it.AssignmentNote</textarea>
                         </div>
                     </div>
@@ -604,7 +604,7 @@
                     <div class="modal-body" style="padding: 20px;">
                         <p style="font-size: 12px; color: #52675d;">Yêu cầu sẽ được trả về cho <strong>@it.RequestedByNavigation.FullName</strong> để chỉnh sửa và gửi lại.</p>
                         <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Lý do từ chối <span style="color: #a55449;">*</span></label>
-                        <textarea name="reason" id="rejectReason" rows="4" maxlength="500" required class="form-control" style="font-size: 12px; border-radius: 10px;"
+                        <textarea name="reason" id="rejectReason" rows="4" maxlength="1500" required class="form-control" style="font-size: 12px; border-radius: 10px;"
                                   placeholder="Nêu rõ cần bổ sung / chỉnh sửa gì..."></textarea>
                         <div id="rejectReasonError" class="text-danger" style="font-size: 11.5px; margin-top: 4px; display: none;">Vui lòng nhập lý do từ chối.</div>
                     </div>
@@ -631,7 +631,7 @@
                     </div>
                     <div class="modal-body" style="padding: 20px;">
                         <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Kết quả sửa chữa <span style="color: #a55449;">*</span></label>
-                        <textarea name="note" rows="4" maxlength="500" required class="form-control" style="font-size: 12px; border-radius: 10px;"
+                        <textarea name="note" rows="4" maxlength="1500" required class="form-control" style="font-size: 12px; border-radius: 10px;"
                                   placeholder="Đã xử lý gì, thay thế vật tư nào, máy đã chạy thử chưa..."></textarea>
                     </div>
                     <div class="modal-footer" style="border-top: 1px solid #efefe7; padding: 12px 20px;">
@@ -658,7 +658,7 @@
                     <div class="modal-body" style="padding: 20px;">
                         <p style="font-size: 12px; color: #52675d;">Yêu cầu bị hủy sẽ không thể mở lại. Bạn cần tạo yêu cầu mới nếu máy vẫn còn hỏng.</p>
                         <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Lý do hủy (không bắt buộc)</label>
-                        <textarea name="reason" rows="3" maxlength="500" class="form-control" style="font-size: 12px; border-radius: 10px;"></textarea>
+                        <textarea name="reason" rows="3" maxlength="1500" class="form-control" style="font-size: 12px; border-radius: 10px;"></textarea>
                     </div>
                     <div class="modal-footer" style="border-top: 1px solid #efefe7; padding: 12px 20px;">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="border-radius: 8px; font-size: 12px;">Đóng</button>
@@ -689,7 +689,7 @@
                         </p>
                         <div class="mb-1">
                             <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Ghi chú nghiệm thu (không bắt buộc)</label>
-                            <textarea name="note" rows="3" maxlength="500" class="form-control" style="font-size: 12px; border-radius: 10px;"
+                            <textarea name="note" rows="3" maxlength="1500" class="form-control" style="font-size: 12px; border-radius: 10px;"
                                       placeholder="Ví dụ: Đã chạy thử 30 phút, máy hoạt động ổn định..."></textarea>
                         </div>
                     </div>
@@ -718,7 +718,7 @@
                     <div class="modal-body" style="padding: 20px;">
                         <p style="font-size: 12px; color: #52675d;">Yêu cầu sẽ được chuyển lại cho nhân viên bảo trì <strong>@(it.AssignedToNavigation?.FullName ?? "phụ trách")</strong> để tiếp tục sửa chữa.</p>
                         <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Lý do chưa đạt / Hiện tượng lỗi còn lại <span style="color: #a55449;">*</span></label>
-                        <textarea name="reason" id="reopenReason" rows="4" maxlength="500" required class="form-control" style="font-size: 12px; border-radius: 10px;"
+                        <textarea name="reason" id="reopenReason" rows="4" maxlength="1500" required class="form-control" style="font-size: 12px; border-radius: 10px;"
                                   placeholder="Mô tả cụ thể hiện tượng còn lỗi sau khi chạy thử..."></textarea>
                         <div id="reopenReasonError" class="text-danger" style="font-size: 11.5px; margin-top: 4px; display: none;">Vui lòng nhập lý do chưa đạt.</div>
                     </div>

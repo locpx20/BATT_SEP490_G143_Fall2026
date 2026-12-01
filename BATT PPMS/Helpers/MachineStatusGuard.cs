@@ -17,13 +17,13 @@ public static class MachineStatusGuard
     public const string Down = "Down";
 
     // Các trạng thái yêu cầu còn "mở": máy vẫn bị coi là đang hỏng
+    // (PendingVerification không nằm trong danh sách này vì khi thợ báo sửa xong, máy trở lại hoạt động để nghiệm thu)
     private static readonly string[] OpenStatuses =
     {
         RepairStatus.Pending, "Reported",
         RepairStatus.Assigned,
         RepairStatus.InProgress, "In Progress",
-        RepairStatus.WaitingMaterial,
-        RepairStatus.PendingVerification
+        RepairStatus.WaitingMaterial
     };
 
     private static IQueryable<MaintenanceRequest> OpenStoppedRequests(AppDbContext db) =>

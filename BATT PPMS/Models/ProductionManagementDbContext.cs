@@ -297,13 +297,13 @@ public partial class ProductionManagementDbContext : DbContext
             entity.Property(e => e.MachineStopped).HasColumnName("machine_stopped");
             entity.Property(e => e.ReviewedBy).HasColumnName("reviewed_by");
             entity.Property(e => e.ReviewedAt).HasColumnType("datetime").HasColumnName("reviewed_at");
-            entity.Property(e => e.RejectionReason).HasMaxLength(500).HasColumnName("rejection_reason");
-            entity.Property(e => e.AssignmentNote).HasMaxLength(500).HasColumnName("assignment_note");
+            entity.Property(e => e.RejectionReason).HasMaxLength(1500).HasColumnName("rejection_reason");
+            entity.Property(e => e.AssignmentNote).HasMaxLength(1500).HasColumnName("assignment_note");
             entity.Property(e => e.AssignedAt).HasColumnType("datetime").HasColumnName("assigned_at");
             entity.Property(e => e.DueDate).HasColumnType("date").HasColumnName("due_date");
             entity.Property(e => e.ConfirmedAt).HasColumnType("datetime").HasColumnName("confirmed_at");
             entity.Property(e => e.CompletedAt).HasColumnType("datetime").HasColumnName("completed_at");
-            entity.Property(e => e.CompletionNote).HasMaxLength(500).HasColumnName("completion_note");
+            entity.Property(e => e.CompletionNote).HasMaxLength(1500).HasColumnName("completion_note");
             entity.Property(e => e.Description).HasColumnName("description");
             entity.Property(e => e.Priority)
                 .HasMaxLength(20)
@@ -350,7 +350,7 @@ public partial class ProductionManagementDbContext : DbContext
             entity.Property(e => e.FromStatus).HasMaxLength(50).HasColumnName("from_status");
             entity.Property(e => e.ToStatus).HasMaxLength(50).HasColumnName("to_status");
             entity.Property(e => e.ActorId).HasColumnName("actor_id");
-            entity.Property(e => e.Note).HasMaxLength(500).HasColumnName("note");
+            entity.Property(e => e.Note).HasMaxLength(1500).HasColumnName("note");
             entity.Property(e => e.CreatedAt).HasColumnType("datetime").HasColumnName("created_at");
 
             entity.HasOne(d => d.Request).WithMany(p => p.Logs)
@@ -382,9 +382,9 @@ public partial class ProductionManagementDbContext : DbContext
                 .HasColumnName("request_date");
             entity.Property(e => e.RequestedBy).HasColumnName("requested_by");
             entity.Property(e => e.Unit).HasMaxLength(20).HasColumnName("unit");
-            entity.Property(e => e.Note).HasMaxLength(500).HasColumnName("note");
-            entity.Property(e => e.ResultNote).HasMaxLength(500).HasColumnName("result_note");
-            entity.Property(e => e.TotalCost).HasColumnType("decimal(14, 2)").HasColumnName("total_cost");
+            entity.Property(e => e.Note).HasMaxLength(1500).HasColumnName("note");
+            entity.Property(e => e.ResultNote).HasMaxLength(1500).HasColumnName("result_note");
+            entity.Property(e => e.TotalCost).HasColumnType("decimal(27, 2)").HasColumnName("total_cost");
             entity.Property(e => e.InvoiceImage).HasMaxLength(300).HasColumnName("invoice_image");
             entity.Property(e => e.HandledAt).HasColumnType("datetime").HasColumnName("handled_at");
             entity.Property(e => e.Status)

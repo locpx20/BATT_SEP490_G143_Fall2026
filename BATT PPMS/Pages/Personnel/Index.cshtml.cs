@@ -179,7 +179,7 @@ namespace BATT_PPMS.Pages.Personnel
                 .OrderBy(m => m.MachineName).ThenBy(m => m.MachineId)
                 .Select(m => new { m.MachineId, m.MachineCode, m.MachineName, m.Status }).ToListAsync();
             var openStatuses = new[] { RepairStatus.Pending, "Reported", RepairStatus.Assigned, RepairStatus.InProgress,
-                "In Progress", RepairStatus.WaitingMaterial, RepairStatus.PendingVerification };
+                "In Progress", RepairStatus.WaitingMaterial };
             var repairs = await _context.MaintenanceRequests.AsNoTracking()
                 .Where(r => r.Status != null && openStatuses.Contains(r.Status))
                 .OrderByDescending(r => r.RequestDate).ThenByDescending(r => r.RequestId)

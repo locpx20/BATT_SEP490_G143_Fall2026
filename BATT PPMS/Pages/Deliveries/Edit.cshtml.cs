@@ -24,7 +24,7 @@ namespace BATT_PPMS.Pages.Deliveries
         [Required(ErrorMessage = "Vui lòng chọn ngày lấy hàng.")]
         public DateTime? PickupDate { get; set; }
 
-        [StringLength(500, ErrorMessage = "Ghi chú không được vượt quá 500 ký tự.")]
+        [StringLength(1500, ErrorMessage = "Ghi chú không được vượt quá 1500 ký tự.")]
         public string? Note { get; set; }
     }
 

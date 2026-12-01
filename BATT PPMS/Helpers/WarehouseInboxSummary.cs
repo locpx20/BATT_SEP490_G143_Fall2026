@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BATT_PPMS.Helpers;
 
-public sealed record WarehouseInboxSummary(int Imports, int Consumption, int FinishedReceipts = 0, int Plans = 0, int FinishedStock = 0)
+public sealed record WarehouseInboxSummary(int Imports, int Consumption, int FinishedReceipts = 0, int Plans = 0, int FinishedStock = 0, int Deliveries = 0, int ExportSlips = 0)
 {
     public int Total => Imports + Consumption;
     public int FinishedTotal => FinishedReceipts + FinishedStock;
@@ -16,7 +16,9 @@ public sealed record WarehouseInboxSummary(int Imports, int Consumption, int Fin
         var finishedReceipts = await db.FinishedGoodsReceipts.CountAsync(r => r.Status == "Pending", cancellationToken);
         var plans = await WarehouseNavigationNotices.CountAsync(db, userId, WarehouseNavigationNotice.Plans, cancellationToken);
         var finishedStock = await WarehouseNavigationNotices.CountAsync(db, userId, WarehouseNavigationNotice.FinishedStock, cancellationToken);
-        return new(imports, consumption, finishedReceipts, plans, finishedStock);
+        var deliveries = await db.Deliveries.CountAsync(d => d.DeliveryStatus == StatusConstants.Prepared && !d.ExportSlips.Any(), cancellationToken);
+        var exportSlips = await db.ExportSlips.CountAsync(s => s.Status == ExportSlipStatus.Processing, cancellationToken);
+        return new(imports, consumption, finishedReceipts, plans, finishedStock, deliveries, exportSlips);
     }
 }
 

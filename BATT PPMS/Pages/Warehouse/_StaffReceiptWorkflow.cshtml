@@ -32,8 +32,8 @@
     </div>
     <div class="warehouse-plans-scroll" role="region" aria-label="Yêu cầu QC và nhập kho" tabindex="0">
         <table class="warehouse-plans-table staff-lots-table">
-            <colgroup><col class="staff-lots-date" /><col class="staff-lots-code" /><col class="staff-lots-bags" /><col class="staff-lots-status" /><col class="staff-lots-create" /><col class="staff-lots-actions" /></colgroup>
-            <thead><tr><th>Ngày / Ca</th><th>Mã lô</th><th>Số bao</th><th>Trạng thái</th><th>Thêm lô</th><th>Thao tác</th></tr></thead>
+            <colgroup><col class="staff-lots-date" /><col class="staff-lots-code" /><col class="staff-lots-bags" /><col class="staff-lots-status" /><col class="staff-lots-reason" /><col class="staff-lots-create" /><col class="staff-lots-actions" /></colgroup>
+            <thead><tr><th>Ngày / Ca</th><th>Mã lô</th><th>Số bao</th><th>Trạng thái</th><th>Lý do từ chối</th><th>Thêm lô</th><th>Thao tác</th></tr></thead>
             <tbody>
             @foreach (var row in rows) {
                 var q = row.Request;
@@ -50,13 +50,15 @@
                     <td>
                         @if (row.Option != null) {
                             <span class="badge badge-inactive">Chưa gửi QC</span>
+                            @if (row.Date < Model.Today) {
+                                <small class="staff-lots-overdue">Đã quá hạn @(Model.Today.DayNumber - row.Date.DayNumber) ngày</small>
+                            }
                         } else if (q!.RequestId < 0) {
                             <span class="badge badge-inactive">@ProductionFlow.QcStatusLabel(q.Inspection.Status)</span>
                         } else if (q.Receipt?.Status is "Received" or "AwaitingStaffConfirmation") {
                             <span class="badge badge-approved">Đã nhập kho</span>
                         } else if (q.Receipt?.Status == "Rejected") {
                             <span class="badge badge-rejected">Thủ kho từ chối</span>
-                            <small>@q.Receipt.RejectionReason</small>
                         } else if (q.Receipt?.Status == "Pending") {
                             <span class="badge badge-pending">Chờ Thủ kho duyệt</span>
                         } else if (q.Inspection.Status != "Completed") {
@@ -64,10 +66,28 @@
                         } else if (q.Inspection.Result == "Pass") {
                             <span class="badge badge-approved">QC đã trả kết quả</span>
                         } else { <span class="badge badge-rejected">QC không đạt</span> }
+                        @if (q != null) {
+                            var waitingDays = Model.Today.DayNumber - row.Date.DayNumber;
+                            var qcDays = q.Inspection.InspectDate.HasValue
+                                ? DateOnly.FromDateTime(q.Inspection.InspectDate.Value).DayNumber - row.Date.DayNumber : 0;
+                            var warehouseDays = q.Receipt?.ReceivedAt is DateTime receivedAt
+                                ? DateOnly.FromDateTime(receivedAt).DayNumber - row.Date.DayNumber : 0;
+                            @if (q.Inspection.Status == "Completed" && qcDays > 0) {
+                                <small class="staff-lots-overdue">QC đã duyệt muộn @qcDays ngày</small>
+                            } else if (q.Inspection.Status is "Pending" or "In Progress" && waitingDays > 0) {
+                                <small class="staff-lots-overdue">QC muộn @waitingDays ngày chưa duyệt</small>
+                            }
+                            @if (q.Receipt?.Status is "Received" or "AwaitingStaffConfirmation" && warehouseDays > 0) {
+                                <small class="staff-lots-overdue">Thủ kho đã duyệt muộn @warehouseDays ngày</small>
+                            } else if (q.Receipt?.Status == "Pending" && waitingDays > 0) {
+                                <small class="staff-lots-overdue">Thủ kho muộn @waitingDays ngày chưa duyệt</small>
+                            }
+                        }
                     </td>
+                    <td class="staff-lots-reason-cell">@(q?.Receipt?.Status == "Rejected" && !string.IsNullOrWhiteSpace(q.Receipt.RejectionReason) ? q.Receipt.RejectionReason : "—")</td>
                     @if (firstInShift) {
                         <td rowspan="@groupSizes[shiftKey]" class="staff-lots-create-cell">
-                            @if (createOption != null) {
+                            @if (createOption != null && (row.Date >= Model.Today || (q == null && createOption.NextSequence == 1))) {
                                 <button type="button" class="closeout-button secondary" data-workflow-request-qc data-assignment="@createOption.AssignmentId" data-date-label="@row.Date.ToString("dd/MM/yyyy")" data-shift-label="@row.Shift">@(q == null && createOption.NextSequence == 1 ? "Gửi yêu cầu QC" : "Tạo thêm lô")</button>
                             }
                         </td>
@@ -90,7 +110,7 @@
                     </td>
                 </tr>
             }
-            @if (page.TotalCount == 0) { <tr><td colspan="6" class="plan-empty">Chưa có ca hoặc yêu cầu phù hợp.</td></tr> }
+            @if (page.TotalCount == 0) { <tr><td colspan="7" class="plan-empty">Chưa có ca hoặc yêu cầu phù hợp.</td></tr> }
             </tbody>
         </table>
     </div>

@@ -72,6 +72,7 @@
             const currentOptions = Array.from(select.options);
             if (currentOptions.length !== optionNodes.length || currentOptions.some((option, i) => option !== optionNodes[i])) rebuildOptions();
             caption.textContent = select.selectedOptions[0]?.textContent || 'Chọn một mục';
+            trigger.classList.toggle('batt-select-placeholder', (select.hasAttribute('data-shift-placeholder') || select.hasAttribute('data-select-placeholder')) && !select.value);
             trigger.title = caption.textContent;
             trigger.disabled = select.disabled;
             trigger.removeAttribute('aria-invalid');

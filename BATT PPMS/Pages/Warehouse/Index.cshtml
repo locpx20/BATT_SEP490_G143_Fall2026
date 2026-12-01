@@ -40,14 +40,16 @@
         .staff-qc-request-body select:not([hidden]) { width: 100%; min-height: 54px; padding: 12px 16px; border: 1px solid #b7c6ba; border-radius: 8px; background: #fffefa; color: #243d35; font: inherit; cursor: pointer; }
         .staff-qc-request-shift { margin: 0; padding: 12px 14px; border-radius: 9px; background: #e8f2e9; color: #193f35; }
         .staff-qc-request-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 16px 24px; border-top: 1px solid #d6e2d8; background: #f4f2ea; }
-        .staff-lots-table { min-width: 1200px; }
-        .staff-lots-table .staff-lots-date { width: 14%; }
-        .staff-lots-table .staff-lots-code { width: 23%; }
-        .staff-lots-table .staff-lots-bags { width: 8%; }
-        .staff-lots-table .staff-lots-status { width: 16%; }
-        .staff-lots-table .staff-lots-create { width: 17%; }
-        .staff-lots-table .staff-lots-actions { width: 22%; }
-        .staff-lots-table .staff-lots-code-cell { overflow-wrap: anywhere; }
+        .staff-lots-table { min-width: 1350px; }
+        .staff-lots-table .staff-lots-date { width: 13%; }
+        .staff-lots-table .staff-lots-code { width: 18%; }
+        .staff-lots-table .staff-lots-bags { width: 9%; }
+        .staff-lots-table .staff-lots-status { width: 14%; }
+        .staff-lots-table .staff-lots-reason { width: 18%; }
+        .staff-lots-table .staff-lots-create { width: 13%; }
+        .staff-lots-table .staff-lots-actions { width: 15%; }
+        .staff-lots-table .staff-lots-code-cell, .staff-lots-table .staff-lots-reason-cell { overflow-wrap: anywhere; }
+        .staff-lots-overdue { display: block; margin-top: 6px; color: #a24c3f; font-size: 13px; }
         .staff-lots-table tbody tr { background: var(--bg-card, #fffefa) !important; }
         .staff-lots-table tbody tr:hover { background: var(--plan-row-hover, #edf3ed) !important; }
         .staff-lots-table tbody tr:has(+ .staff-lots-continuation) > td:not([rowspan]) { border-bottom: 0; }
@@ -786,7 +788,7 @@
                                 </a>
                             }
                         </div>
-                        @if (!Model.StaffView || Model.ReceiptDate is not null) {
+                        @if ((!Model.StaffView && !Model.CanReceive) || Model.ReceiptDate is not null) {
                             <span class="plan-group-date" style="margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: #243d35;">
                                 <i class="bi bi-calendar3" aria-hidden="true" style="color: #52675d;"></i> Ngày @((Model.ReceiptDate ?? Model.SelectedReceiptDate).ToString("dd/MM/yyyy"))
                             </span>
@@ -821,7 +823,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @if (Model.Receipts.Count == 0) {
+                                    @if (!Model.CanReceive && Model.Receipts.Count == 0) {
                                         <tr>
                                             <td colspan="8" class="plan-empty" style="padding: 50px 20px; text-align: center;">
                                                 <i class="bi bi-box-seam" style="font-size: 32px; display: block; margin-bottom: 8px; color: #96a298;" aria-hidden="true"></i>
@@ -834,7 +836,16 @@
                                             </td>
                                         </tr>
                                     }
-                                    @foreach (var r in Model.Receipts) {
+                                    @{ var receiptDays = Model.CanReceive ? Model.ReceiptDays.Select(day => (DateOnly?)day) : new DateOnly?[] { null }; }
+                                    @foreach (var receiptDay in receiptDays) {
+                                      var dayReceipts = receiptDay.HasValue ? Model.Receipts.Where(receipt => receipt.QualityRequest.Assignment.AssignmentDate == receiptDay.Value).ToList() : Model.Receipts;
+                                      @if (receiptDay.HasValue) {
+                                        <tr><th colspan="8" scope="rowgroup" style="padding: 12px 20px; background: #edf3ed; color: #193f35;">Ngày @receiptDay.Value.ToString("dd/MM/yyyy")</th></tr>
+                                        @if (dayReceipts.Count == 0) {
+                                            <tr><td colspan="8" class="plan-empty" style="padding: 20px; text-align: center;">@(!string.IsNullOrWhiteSpace(Model.StatusFilter) || !string.IsNullOrWhiteSpace(Model.ShiftFilter) ? "Không có yêu cầu phù hợp." : "Chưa có yêu cầu nào được gửi.")</td></tr>
+                                        }
+                                      }
+                                    @foreach (var r in dayReceipts) {
                                         var isPending = r.Status == "Pending";
                                         var isReceived = r.Status is "Received" or "AwaitingStaffConfirmation";
                                         var isRejected = r.Status == "Rejected";
@@ -970,6 +981,7 @@
                                             </td>
                                         </tr>
                                     }
+                                    }
                                 </tbody>
                             </table>
                         </div>
@@ -1019,8 +1031,8 @@
 
                 <div>
                     <label for="receiveStorageGrade" class="wh-dialog-label">Chọn kho nhập <span style="color: #a55449;">*</span></label>
-                    <select name="storageGrade" id="receiveStorageGrade" class="wh-dialog-input" required>
-                        <option value="">Chọn kho</option>
+                    <select name="storageGrade" id="receiveStorageGrade" class="wh-dialog-input" data-select-placeholder required>
+                        <option value="" disabled hidden>Chọn kho</option>
                         <option value="A">Kho A</option>
                         <option value="B">Kho B</option>
                     </select>

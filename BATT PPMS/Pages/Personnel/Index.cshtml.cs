@@ -44,7 +44,7 @@ namespace BATT_PPMS.Pages.Personnel
         public int StaffWorkerId => CurrentUserId;
         public DateOnly StaffWeekStart { get; private set; }
         public DateOnly SelectedScheduleDate { get; private set; }
-        public bool IsDaySchedule => !IsOwnerView && string.Equals(ScheduleView, "day", StringComparison.OrdinalIgnoreCase);
+        public bool IsDaySchedule => string.Equals(ScheduleView, "day", StringComparison.OrdinalIgnoreCase);
         public DateOnly? PreviousStaffWeek => StaffWeekStart.DayNumber >= 7 ? StaffWeekStart.AddDays(-7) : null;
         public DateOnly? NextStaffWeek => StaffWeekStart.AddDays(6).DayNumber <= DateOnly.MaxValue.DayNumber - 7
             ? StaffWeekStart.AddDays(7) : null;

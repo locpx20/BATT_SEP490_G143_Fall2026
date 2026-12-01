@@ -36,9 +36,5 @@
         <a class="nav-item @(financeActive && tab == "customer-debts" ? "active" : "")" href="/Finance/Index?tab=customer-debts"><i class="bi bi-people" aria-hidden="true"></i><span>Công nợ khách hàng</span></a>
         <a class="nav-item @(financeActive && tab == "supplier-debts" ? "active" : "")" href="/Finance/Index?tab=supplier-debts"><i class="bi bi-buildings" aria-hidden="true"></i><span>Công nợ nhà phân phối</span></a>
     </details>
-    <details class="owner-nav-details" open="@reportActive">
-        <summary class="nav-item"><i class="bi bi-graph-up" aria-hidden="true"></i><span>Báo cáo vận hành</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
-        <a class="nav-item @(reportActive && tab != "receipts" ? "active" : "")" asp-page="/ShiftReports/Index" asp-route-tab="materials" aria-current="@(reportActive && tab != "receipts" ? "page" : null)"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Nguyên liệu đã sử dụng</span></a>
-        <a class="nav-item @(reportActive && tab == "receipts" ? "active" : "")" asp-page="/ShiftReports/Index" asp-route-tab="receipts" aria-current="@(reportActive && tab == "receipts" ? "page" : null)"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span>Theo dõi nhập thành phẩm</span></a>
-    </details>
+    <a class="nav-item @(reportActive ? "active" : "")" asp-page="/ShiftReports/Daily" aria-current="@(reportActive ? "page" : null)"><i class="bi bi-graph-up" aria-hidden="true"></i><span>Báo cáo theo ngày xuất</span></a>
 </div>

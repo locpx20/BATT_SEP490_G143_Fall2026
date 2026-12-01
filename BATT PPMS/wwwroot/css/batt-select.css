@@ -8,6 +8,7 @@
 .batt-select-trigger[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
 .batt-select-trigger:focus-visible { outline: 2px solid #b5974f; outline-offset: 3px; }
 .batt-select-trigger:disabled { opacity: .55; cursor: not-allowed; }
+.batt-select-trigger.batt-select-placeholder .batt-select-label { color: #879a90; font-weight: 400; }
 .batt-select-trigger[aria-invalid="true"] { border-color: #a55449; }
 .batt-select-menu { position: fixed; z-index: 500; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #c7d8cc; border-radius: 10px; background: #fffefa; box-shadow: 0 12px 30px #193f3526; color: #243d35; font-family: var(--font); font-size: var(--select-font-size, 16px); }
 .batt-select-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 11px 12px; border: 0; border-radius: 6px; background: transparent; color: #243d35; font: inherit; font-weight: 400; text-align: left; cursor: pointer; }

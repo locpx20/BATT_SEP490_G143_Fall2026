@@ -11,11 +11,15 @@ public class ConsumptionModel(ProductionManagementDbContext db) : BasePageModel
     public bool StaffView => IsStaff;
     public bool CanCreateConsumption => StaffView && EditId == 0 && Assignments.Count > 0;
     public bool HasSearchedDate => SearchSubmitted && DateFilter.HasValue;
-    public string EntryNotice => !HasSearchedDate ? SearchDateMessage : HasChipperAssignment
-        ? "Các ca bạn được phân công Máy băm đã có phiếu tiêu hao."
-        : "Bạn không có quyền nhập.";
+    public bool CanEnterSelectedDate => (!ModelState.TryGetValue(nameof(DateFilter), out var dateState) || dateState.Errors.Count == 0)
+        && (HasSearchedDate || (DateFilter ?? Today) == Today);
+    public string EntryNotice => !CanEnterSelectedDate ? SearchDateMessage
+        : !HasScheduledShift ? (SelectedDate == Today ? "Hôm nay chưa có ca làm việc được phân công." : "Ngày này chưa có ca làm việc được phân công.")
+        : HasChipperAssignment ? "Các ca bạn được phân công Máy băm đã có phiếu tiêu hao."
+        : "Bạn không có quyền nhập: bạn chưa được phân công Máy băm trong ca này.";
     private const string SearchDateMessage = "Chọn ngày làm việc và bấm Tìm kiếm trước khi nhập phiếu.";
     public bool HasChipperAssignment { get; private set; }
+    public bool HasScheduledShift { get; private set; }
     private HashSet<(DateOnly Date, string? Shift)> _chippingShifts = [];
     public string PaginationTarget => "/Warehouse/Consumption";
     public string FilterParameter => "StatusFilter";
@@ -134,8 +138,12 @@ public class ConsumptionModel(ProductionManagementDbContext db) : BasePageModel
                         : "Phiếu đã duyệt hoặc không thuộc tài khoản của bạn.";
                 }
             }
-            if (EditId == 0 && HasSearchedDate)
+            if (EditId == 0 && CanEnterSelectedDate) {
+                HasScheduledShift = await db.PersonnelAssignments.AsNoTracking()
+                    .AnyAsync(a => a.AssignmentDate == SelectedDate && a.Status != "Cancelled"
+                        && a.Shift != null && a.Shift.Trim() != "");
                 (HasChipperAssignment, Assignments) = await flow.ConsumptionShiftOptions(CurrentUserId, SelectedDate, ShiftFilter);
+            }
         }
         Notices=await Notifier.TakeUnreadAsync(db,CurrentUserId,preserveWarehouseNavigationNotices:IsWarehouseStaff,urlPrefix:"/Warehouse/Consumption");
         return Page();
@@ -149,7 +157,7 @@ public class ConsumptionModel(ProductionManagementDbContext db) : BasePageModel
             ErrorMessage = "Vui lòng kiểm tra ca và số lượng nguyên liệu.";
             return RedirectToPage(new { EditId, DateFilter = DateFilterInput, ShiftFilter, SearchSubmitted });
         }
-        if (EditId == 0 && !HasSearchedDate)
+        if (EditId == 0 && !CanEnterSelectedDate)
         {
             ErrorMessage = SearchDateMessage;
             return RedirectToPage(new { DateFilter = DateFilterInput, ShiftFilter });

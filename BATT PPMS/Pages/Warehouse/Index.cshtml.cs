@@ -17,7 +17,7 @@ public class IndexModel(ProductionManagementDbContext db) : BasePageModel
     [BindProperty(SupportsGet = true)] public DateOnly? ReceiptDate { get; set; }
     public string? ReceiptDateInput => ReceiptDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     public DateOnly SelectedReceiptDate { get; private set; } = DateOnly.FromDateTime(ProductionFlow.Now);
-    public string? ReceiptNavigationDate => Tab == "receipts" && !StaffView
+    public string? ReceiptNavigationDate => Tab == "receipts" && !StaffView && !IsWarehouseStaff
         ? SelectedReceiptDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
         : ReceiptDateInput;
     public List<string?> ReceiptShifts { get; set; } = new();
@@ -29,6 +29,7 @@ public class IndexModel(ProductionManagementDbContext db) : BasePageModel
     [BindProperty(SupportsGet = true)] public int PageNumber { get; set; } = 1;
     public PageWindow Pagination { get; set; } = new(0, 1);
     public List<FinishedGoodsReceipt> Receipts { get; set; } = new();
+    public List<DateOnly> ReceiptDays { get; private set; } = new();
     public IReadOnlyDictionary<int, string> ReceiptGrades { get; private set; } = new Dictionary<int, string>();
     public IReadOnlyDictionary<int, string> ReceiptStorageGrades { get; private set; } = new Dictionary<int, string>();
     public List<PersonnelAssignment> Plans { get; set; } = new();
@@ -129,7 +130,7 @@ public class IndexModel(ProductionManagementDbContext db) : BasePageModel
                 }
                 FilteredQcRequests = qcFiltered.ToList();
             } else if (IsStaff && EffectiveStep == 4) {
-                StaffAssignments = await new ProductionFlow(db).QcShiftOptions(CurrentUserId);
+                StaffAssignments = await new ProductionFlow(db).QcShiftOptions(CurrentUserId, includePast: true);
                 StaffQcRows = await new ProductionFlow(db).QualityQuery.AsNoTracking()
                     .Where(q => q.Inspection.RequestedBy == CurrentUserId || db.PersonnelAssignments.Any(a =>
                         a.StaffId == CurrentUserId && a.Status != "Cancelled"
@@ -193,7 +194,12 @@ public class IndexModel(ProductionManagementDbContext db) : BasePageModel
             "Received" => query.Where(x => x.Status == "Received" || x.Status == "AwaitingStaffConfirmation"),
             _ => query.Where(x => x.Status == StatusFilter)
         };
-        if (!IsStaff) {
+        if (IsWarehouseStaff) {
+            if (ReceiptDate is { } warehouseDate) {
+                query = query.Where(x => x.QualityRequest.Assignment.AssignmentDate == warehouseDate);
+                statusQuery = statusQuery.Where(x => x.QualityRequest.Assignment.AssignmentDate == warehouseDate);
+            }
+        } else if (!IsStaff) {
             SelectedReceiptDate = ReceiptDate ?? await statusQuery.OrderByDescending(x => x.ReceiptId)
                 .Select(x => (DateOnly?)x.QualityRequest.Assignment.AssignmentDate).FirstOrDefaultAsync() ?? Today;
             query = query.Where(x => x.QualityRequest.Assignment.AssignmentDate == SelectedReceiptDate);
@@ -209,11 +215,38 @@ public class IndexModel(ProductionManagementDbContext db) : BasePageModel
             ShiftFilter = null;
         if (!string.IsNullOrWhiteSpace(ShiftFilter))
             statusQuery = statusQuery.Where(x => x.QualityRequest.Assignment.Shift == ShiftFilter);
-        Pagination = new(await statusQuery.CountAsync(), page);
-        var ordered = StaffReceivedView
-            ? statusQuery.OrderByDescending(x => x.ReceivedAt).ThenByDescending(x => x.ReceiptId)
-            : statusQuery.OrderByDescending(x => x.ReceiptId);
-        Receipts = await ordered.Skip(Pagination.Offset).Take(PageWindow.Size).ToListAsync();
+        if (IsWarehouseStaff) {
+            var firstReceipt = await db.FinishedGoodsReceipts.AsNoTracking()
+                .Select(x => (DateOnly?)x.QualityRequest.Assignment.AssignmentDate).MinAsync();
+            var lastReceipt = await db.FinishedGoodsReceipts.AsNoTracking()
+                .Select(x => (DateOnly?)x.QualityRequest.Assignment.AssignmentDate).MaxAsync();
+            var firstAssignment = await db.PersonnelAssignments.AsNoTracking()
+                .Where(a => a.Status != "Cancelled" && a.AssignmentDate <= Today)
+                .Select(a => (DateOnly?)a.AssignmentDate).MinAsync();
+            var firstDay = new[] { firstReceipt, firstAssignment, (DateOnly?)Today }.Where(d => d.HasValue).Min()!.Value;
+            var lastDay = lastReceipt > Today ? lastReceipt.Value : Today;
+            if (ReceiptDate is { } selectedDate) {
+                Pagination = new(1, page, pageSize: 7);
+                ReceiptDays = [selectedDate];
+            } else {
+                var totalDays = lastDay.DayNumber - firstDay.DayNumber + 1;
+                Pagination = new(totalDays, page, pageSize: 7);
+                ReceiptDays = Enumerable.Range(Pagination.Offset, Math.Min(7, totalDays - Pagination.Offset))
+                    .Select(offset => lastDay.AddDays(-offset)).ToList();
+            }
+            var firstVisible = ReceiptDays[^1];
+            var lastVisible = ReceiptDays[0];
+            Receipts = await statusQuery.Where(x => x.QualityRequest.Assignment.AssignmentDate >= firstVisible
+                    && x.QualityRequest.Assignment.AssignmentDate <= lastVisible)
+                .OrderByDescending(x => x.QualityRequest.Assignment.AssignmentDate)
+                .ThenByDescending(x => x.ReceiptId).ToListAsync();
+        } else {
+            Pagination = new(await statusQuery.CountAsync(), page);
+            var ordered = StaffReceivedView
+                ? statusQuery.OrderByDescending(x => x.ReceivedAt).ThenByDescending(x => x.ReceiptId)
+                : statusQuery.OrderByDescending(x => x.ReceiptId);
+            Receipts = await ordered.Skip(Pagination.Offset).Take(PageWindow.Size).ToListAsync();
+        }
         var passedRequestIds = Receipts.Where(r => r.QualityRequest.Inspection is { Status: "Completed", Result: "Pass" })
             .Select(r => r.QualityRequestId).ToArray();
         if (passedRequestIds.Length > 0)

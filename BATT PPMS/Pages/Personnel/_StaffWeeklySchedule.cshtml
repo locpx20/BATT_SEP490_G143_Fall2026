@@ -43,12 +43,10 @@
 
     <div class="staff-schedule-card staff-schedule-toolbar">
         <div>
-            @if (!Model.IsOwnerView) {
                 <nav class="staff-schedule-views" aria-label="Chế độ xem lịch">
                     <a class="staff-schedule-view @(Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="day" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(Model.IsDaySchedule ? "page" : null)">Theo ngày</a>
                     <a class="staff-schedule-view @(!Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@IndexModel.FormatWeek(selectedDay)" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(!Model.IsDaySchedule ? "page" : null)">Theo tuần</a>
                 </nav>
-            }
             @if (Model.IsDaySchedule) {
             <form method="get" asp-page="./Index" class="staff-schedule-picker">
                 <input type="hidden" name="ScheduleView" value="day" />

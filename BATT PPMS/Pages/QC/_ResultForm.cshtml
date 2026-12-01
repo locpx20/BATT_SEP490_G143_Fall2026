@@ -19,8 +19,8 @@
                         <div class="qc-fields">
                             <div class="closeout-field">
                                 <label for="qc-result-shift">Ngày / ca sản xuất</label>
-                                <select id="qc-result-shift" required>
-                                    <option value="">Chọn ngày và ca</option>
+                                <select id="qc-result-shift" data-select-placeholder required>
+                                    <option value="" disabled hidden>Chọn ngày và ca</option>
                                     @foreach (var group in Model.ResultLots.GroupBy(lot => lot.ShiftKey)) {
                                         var lot = group.First();
                                         <option value="@group.Key" selected="@(group.Key == retryLot?.ShiftKey)">@lot.ProductionDate.ToString("dd/MM/yyyy") · @(string.IsNullOrWhiteSpace(lot.Shift) ? "Chưa ghi nhận ca" : lot.Shift.Trim())</option>
@@ -29,8 +29,8 @@
                             </div>
                             <div class="closeout-field">
                                 <label for="ResultInput_RequestId">Lô thành phẩm</label>
-                                <select id="ResultInput_RequestId" name="ResultInput.RequestId" required>
-                                    <option value="">Chọn mã lô</option>
+                                <select id="ResultInput_RequestId" name="ResultInput.RequestId" data-select-placeholder required>
+                                    <option value="" disabled hidden>Chọn mã lô</option>
                                     @foreach (var lot in Model.ResultLots) {
                                         var inSelectedShift = lot.ShiftKey == retryLot?.ShiftKey;
                                         <option value="@lot.RequestId" data-shift="@lot.ShiftKey" data-date="@lot.ProductionDate.ToString("dd/MM/yyyy")"
@@ -65,8 +65,8 @@
                             </div>
                             <div class="closeout-field">
                                 <label asp-for="ResultInput.HasImpurities">Tạp chất</label>
-                                <select asp-for="ResultInput.HasImpurities" required>
-                                    <option value="">Có hay không</option>
+                                <select asp-for="ResultInput.HasImpurities" data-select-placeholder required>
+                                    <option value="" disabled hidden>Có hay không</option>
                                     <option value="false">Không</option>
                                     <option value="true">Có</option>
                                 </select>
@@ -82,8 +82,8 @@
                         <div class="qc-fields qc-grade-grid">
                             <div class="closeout-field qc-grade-choice">
                                 <label asp-for="ResultInput.Grade">Phân loại theo kết quả kiểm tra</label>
-                                <select asp-for="ResultInput.Grade" required>
-                                    <option value="">Chọn loại hàng</option>
+                                <select asp-for="ResultInput.Grade" data-select-placeholder required>
+                                    <option value="" disabled hidden>Chọn loại hàng</option>
                                     <option value="A">Hàng loại A</option>
                                     <option value="B">Hàng loại B</option>
                                 </select>

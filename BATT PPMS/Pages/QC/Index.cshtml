@@ -116,7 +116,7 @@
                                         <a class="closeout-button primary" asp-page="/Warehouse/Index" asp-route-tab="receipts"
                                            asp-route-QualityRequestId="@q.RequestId">Tạo yêu cầu nhập thành phẩm</a>
                                     }
-                                    @if (!Model.QcView && q.Receipt != null) {
+                                    @if (Model.StaffView && q.Receipt != null) {
                                         <a class="closeout-button secondary" asp-page="/Warehouse/Index" asp-route-tab="receipts">Theo dõi phiếu nhập</a>
                                     }
                                 </div>

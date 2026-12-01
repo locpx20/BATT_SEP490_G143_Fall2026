@@ -1,0 +1,95 @@
+@page
+@model BATT_PPMS.Pages.ShiftReports.DailyModel
+@using BATT_PPMS.Helpers
+@using System.Globalization
+@{
+    ViewData["Title"] = "Báo cáo theo ngày xuất";
+    ViewData["ActivePage"] = "ShiftReport";
+    ViewData["PageClass"] = "shift-report-page";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Kg(decimal? value) => value.HasValue ? $"{value.Value.ToString("N2", vi)} kg" : "—";
+    string MaterialStatus(string? status) => status switch { "Approved" => "Đã duyệt", "Rejected" => "Từ chối", "Pending" => "Chờ xử lý", _ => "Chưa xác định" };
+    string LotStatus(string? receipt, string? qc) => receipt switch { "Received" or "AwaitingStaffConfirmation" => "Đã nhập kho", "Rejected" => "Thủ kho từ chối", "Pending" => "Chờ Thủ kho duyệt", _ => qc == "Completed" ? "QC đã trả kết quả" : "Chờ QC" };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/shift-closeout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/warehouse-plans.css" asp-append-version="true" />
+    <style>
+        .owner-workspace.shift-report-page .page-content { max-width: none; }
+        .daily-report .daily-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; padding: 22px 24px; }
+        .daily-report .daily-field { display: grid; gap: 6px; min-width: 190px; }
+        .daily-report .daily-table { min-width: 1120px; table-layout: fixed; }
+        .daily-report .daily-table th, .daily-report .daily-table td { vertical-align: top; }
+        .daily-report .daily-table td { overflow-wrap: anywhere; }
+        .daily-report .daily-table small { display: block; color: #52675d; margin-top: 4px; }
+        .daily-report .daily-comparison { line-height: 1.7; }
+        .daily-report .daily-comparison span { display: block; }
+        .daily-report .daily-note { padding: 0 24px 16px; margin: 0; color: #52675d; font-size: 14px; }
+        .daily-report .daily-dialog { width: min(720px, calc(100% - 32px)); max-height: 85vh; padding: 0; border: 1px solid #c7d8cc; border-radius: 16px; background: #fffefa; color: #243d35; margin: auto; }
+        .daily-report .daily-dialog::backdrop { background: rgba(18, 42, 33, .58); }
+        .daily-report .daily-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 26px; border-bottom: 1px solid #e1e5da; }
+        .daily-report .daily-dialog-head h2 { margin: 0; font-size: 21px; }
+        .daily-report .daily-dialog-close { background: none; border: 0; color: #52675d; cursor: pointer; font-size: 28px; line-height: 1; }
+        .daily-report .daily-dialog-body { padding: 22px 26px 26px; }
+        .daily-report .daily-dialog-body h3 { margin: 20px 0 10px; font-size: 17px; color: #193f35; }
+        .daily-report .daily-dialog-body p { margin: 8px 0; overflow-wrap: anywhere; }
+        .daily-report .daily-dialog-body ul { margin: 0; padding-left: 20px; }
+        .daily-report .daily-dialog-body li { margin: 8px 0; overflow-wrap: anywhere; }
+        .daily-report .daily-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+    </style>
+}
+<div class="closeout daily-report">
+    <header class="closeout-header"><h1><i class="bi bi-clipboard-data" aria-hidden="true"></i> Báo cáo theo ngày xuất</h1></header>
+    <section class="closeout-register warehouse-plans" aria-label="Báo cáo theo ngày và ca sản xuất">
+        <form method="get" class="daily-filters">
+            <div class="daily-field"><label for="daily-date">Ngày sản xuất</label><input type="date" id="daily-date" name="ReportDate" value="@Model.DateInput" /></div>
+            <div class="daily-field"><label for="daily-shift">Ca sản xuất</label><select id="daily-shift" name="ShiftFilter"><option value="">Tất cả ca</option>@foreach (var shift in Model.Shifts) { <option value="@shift" selected="@(shift == Model.ShiftFilter)">@shift</option> }</select></div>
+            <button class="closeout-button primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Tìm kiếm</button>
+            @if (Model.ReportDate.HasValue || !string.IsNullOrEmpty(Model.ShiftFilter)) { <a class="closeout-button secondary" asp-page="./Daily">Đặt lại</a> }
+        </form>
+        <p class="daily-note">Ngày/Ca là ngày sản xuất. Nguyên liệu thực tế là lượng đã duyệt trừ kho; thành phẩm thực tế là lượng đã nhập kho.</p>
+        <div class="warehouse-plans-scroll" role="region" aria-label="Bảng báo cáo theo ngày và ca" tabindex="0">
+            <table class="warehouse-plans-table daily-table">
+                <colgroup><col style="width:14%"/><col style="width:18%"/><col style="width:22%"/><col style="width:18%"/><col style="width:18%"/><col style="width:10%"/></colgroup>
+                <thead><tr><th>Ngày/Ca</th><th>Người gửi</th><th>Lô thành phẩm</th><th>Nguyên liệu của ca</th><th>Thành phẩm của ca</th><th>Chi tiết</th></tr></thead>
+                <tbody>
+                @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="plan-empty">Không có dữ liệu phù hợp.</td></tr> }
+                @{ var rowNumber = 0; }
+                @foreach (var row in Model.Rows) {
+                    var dialogId = $"daily-detail-{rowNumber++}";
+                    var date = row.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    <tr>
+                        <td><strong>@row.Date.ToString("dd/MM/yyyy")</strong><small>@(row.Shift ?? "Chưa ghi nhận ca")</small></td>
+                        <td>@if (row.Senders.Count == 0) { <span>—</span> } else { @foreach (var sender in row.Senders) { <div>@sender</div> } }</td>
+                        <td>@if (row.Lots.Count == 0) { <span>—</span> } else { @foreach (var lot in row.Lots.Select(l => l.Lot).Distinct()) { <div>@lot</div> } }</td>
+                        <td class="daily-comparison"><span>Dự kiến: <strong>@Kg(row.ExpectedMaterialKg)</strong></span><span>Đã duyệt: <strong>@Kg(row.ActualMaterialKg)</strong></span></td>
+                        <td class="daily-comparison"><span>Dự kiến: <strong>@Kg(row.ExpectedFinishedKg)</strong></span><span>Đã nhập: <strong>@Kg(row.ActualFinishedKg)</strong></span></td>
+                        <td><button class="closeout-button secondary" type="button" data-daily-open="@dialogId"><i class="bi bi-eye" aria-hidden="true"></i> Chi tiết</button>
+                            <dialog id="@dialogId" class="daily-dialog" aria-labelledby="@(dialogId)-title">
+                                <header class="daily-dialog-head"><h2 id="@(dialogId)-title">Chi tiết ca sản xuất</h2><button type="button" class="daily-dialog-close" data-daily-close aria-label="Đóng">×</button></header>
+                                <div class="daily-dialog-body">
+                                    <p><strong>Ngày/Ca:</strong> @row.Date.ToString("dd/MM/yyyy") · @(row.Shift ?? "Chưa ghi nhận ca")</p>
+                                    <p><strong>Nguyên liệu:</strong> Dự kiến @Kg(row.ExpectedMaterialKg), đã duyệt @Kg(row.ActualMaterialKg)</p>
+                                    <p><strong>Thành phẩm:</strong> Dự kiến @Kg(row.ExpectedFinishedKg), đã nhập @Kg(row.ActualFinishedKg)</p>
+                                    <h3>Phiếu nguyên liệu</h3>
+                                    @if (row.Materials.Count == 0) { <p>Chưa có phiếu nguyên liệu.</p> } else { <ul>@foreach (var material in row.Materials) { <li><strong>TH-@material.Id.ToString("D4")</strong> · @(material.Sender ?? "Tài khoản đã xóa") · @Kg(material.Kg) · @MaterialStatus(material.Status) @if (material.Status == "Rejected" && !string.IsNullOrWhiteSpace(material.RejectionReason)) { <div>Lý do: @material.RejectionReason</div> } @if (!string.IsNullOrWhiteSpace(material.Note)) { <div>Ghi chú: @material.Note</div> }</li> }</ul> }
+                                    <h3>Lô thành phẩm và nhập kho</h3>
+                                    @if (row.Lots.Count == 0) { <p>Chưa có lô thành phẩm.</p> } else { <ul>@foreach (var lot in row.Lots) { <li><strong>@lot.Lot</strong> · @LotStatus(lot.ReceiptStatus, lot.QcStatus) @if (lot.ReceiptId.HasValue) { <span> · NK-@lot.ReceiptId.Value.ToString("D4")</span> } @if (!string.IsNullOrWhiteSpace(lot.RejectionReason)) { <div>Lý do: @lot.RejectionReason</div> } @if (!string.IsNullOrWhiteSpace(lot.Note)) { <div>Ghi chú: @lot.Note</div> }</li> }</ul> }
+                                    <div class="daily-links"><a class="closeout-button secondary" asp-page="./Index" asp-route-tab="materials" asp-route-ReportDate="@date" asp-route-ShiftFilter="@row.Shift">Xem phiếu nguyên liệu</a><a class="closeout-button secondary" asp-page="./Index" asp-route-tab="receipts" asp-route-ReportDate="@date" asp-route-ShiftFilter="@row.Shift">Xem phiếu nhập kho</a></div>
+                                </div>
+                            </dialog>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Pagination.TotalPages > 1) { <partial name="_AdminPagination" model='new AdminPaginationViewModel(Model.Pagination, "/ShiftReports/Daily", new() { ["ReportDate"] = Model.DateInput, ["ShiftFilter"] = Model.ShiftFilter })' /> }
+    </section>
+</div>
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-daily-open]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.dailyOpen)?.showModal()));
+        document.querySelectorAll('[data-daily-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog')?.close()));
+    </script>
+}

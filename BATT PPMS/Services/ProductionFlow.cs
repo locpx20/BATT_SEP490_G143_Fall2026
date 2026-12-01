@@ -52,11 +52,11 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
         Need(a != null && a.Status != "Cancelled", "Không tìm thấy phân công hợp lệ của bạn.");
         return a!;
     }
-    public async Task<List<PersonnelAssignment>> AssignedShiftOptions(int staff, int preferredAssignmentId = 0)
+    public async Task<List<PersonnelAssignment>> AssignedShiftOptions(int staff, int preferredAssignmentId = 0, bool includePast = false)
     {
         var today = DateOnly.FromDateTime(Now);
         var assignments = await db.PersonnelAssignments.AsNoTracking()
-            .Where(a => a.StaffId == staff && a.Status != "Cancelled" && a.AssignmentDate >= today)
+            .Where(a => a.StaffId == staff && a.Status != "Cancelled" && (includePast || a.AssignmentDate >= today))
             .OrderBy(a => a.AssignmentDate).ThenBy(a => a.Shift).ThenBy(a => a.AssignmentId)
             .ToListAsync();
         return assignments.GroupBy(a => new { a.AssignmentDate, a.Shift })
@@ -64,9 +64,9 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
             .ToList();
     }
 
-    public async Task<List<QcShiftOption>> QcShiftOptions(int staff)
+    public async Task<List<QcShiftOption>> QcShiftOptions(int staff, bool includePast = false)
     {
-        var assignments = (await AssignedShiftOptions(staff)).Where(a => LotCode.ShiftNumber(a.Shift).HasValue).ToList();
+        var assignments = (await AssignedShiftOptions(staff, includePast: includePast)).Where(a => LotCode.ShiftNumber(a.Shift).HasValue).ToList();
         if (assignments.Count == 0)
             return [];
 
@@ -120,7 +120,6 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public Task<int> RequestQc(int staff, int assignmentId, int? bags, string? note,
         bool hasShiftIncident = false, string? exceptionReason = null, int? recheckRequestId = null) => Change(async () => {
         await Actor(staff, RoleConstants.Staff); var a = await OwnAssignment(assignmentId, staff);
-        Need(a.AssignmentDate >= DateOnly.FromDateTime(Now), "Chỉ được tạo yêu cầu QC từ ngày hôm nay trở đi.");
         var shift = LotCode.ShiftNumber(a.Shift);
         Need(shift.HasValue, "Phân công chưa có ca hợp lệ để cấp mã lô.");
         var prefix = LotCode.ShiftPrefix(a.AssignmentDate, shift!.Value);
@@ -160,6 +159,11 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
             Need(bags is >= 1 and <= FinishedGoodsQuantity.MaxBags, "Số bao thành phẩm phải là số nguyên dương trong giới hạn cho phép.");
             var codes = await db.FinishedGoodBatches.Where(b => b.BagNumber.StartsWith(prefix))
                 .Select(b => b.BagNumber).ToListAsync();
+            if (a.AssignmentDate < DateOnly.FromDateTime(Now)) {
+                var hasRequest = await db.ProductionQualityRequests.AnyAsync(q =>
+                    q.Assignment.AssignmentDate == a.AssignmentDate && q.Assignment.Shift == a.Shift);
+                Need(codes.Count == 0 && !hasRequest, "Không thể tạo thêm lô cho ca của ngày trước.");
+            }
             var sequence = codes.Select(code => LotCode.Sequence(code) ?? 0).DefaultIfEmpty(0).Max() + 1;
             var reason = Text(hasShiftIncident ? exceptionReason : null, 1000, "lý do phát sinh trong ca", hasShiftIncident);
             incidentNote = reason == null ? null : $"{ShiftIncidentNotePrefix} {reason.ReplaceLineEndings(" ")}";

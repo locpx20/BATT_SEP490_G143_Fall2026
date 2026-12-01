@@ -153,9 +153,9 @@
                                 </div>
                                 <div class="closeout-field">
                                     <label for="AssignmentId">Ca làm việc</label>
-                                    <select asp-for="AssignmentId" required>
+                                    <select asp-for="AssignmentId" data-shift-placeholder required>
                                         @if (Model.EditId == 0) {
-                                            <option value="">Chọn ca làm việc</option>
+                                            <option value="" disabled hidden>Chọn ca làm việc</option>
                                         }
                                         @foreach (var a in Model.Assignments) {
                                             <option value="@a.AssignmentId">@(a.Shift ?? "Chưa ghi nhận ca")</option>
@@ -164,7 +164,7 @@
                                 </div>
                                 <div class="closeout-field">
                                     <label for="QuantityKg">Tổng nguyên liệu đã sử dụng trong ca (kg)</label>
-                                    <input id="QuantityKg" name="QuantityKg" type="number" value="@(Model.QuantityKg > 0 ? Model.QuantityKg.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)" min="0.01" max="9999999999.99" step="0.01" placeholder="Nhập khối lượng đã sử dụng" required />
+                                    <input id="QuantityKg" name="QuantityKg" type="number" inputmode="decimal" data-positive-decimal value="@(Model.QuantityKg > 0 ? Model.QuantityKg.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)" min="0.01" max="9999999999.99" step="0.01" placeholder="Nhập khối lượng đã sử dụng" required />
                                 </div>
                                 <div class="closeout-field">
                                     <label for="Note">Ghi chú ca làm việc</label>
@@ -187,7 +187,7 @@
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content consumption-notice">
                     <span class="consumption-notice-icon" aria-hidden="true">
-                        <i class="bi @(Model.HasSearchedDate && !Model.HasChipperAssignment ? "bi-shield-lock" : "bi-info-circle")"></i>
+                        <i class="bi @(Model.CanEnterSelectedDate && Model.HasScheduledShift && !Model.HasChipperAssignment ? "bi-shield-lock" : "bi-info-circle")"></i>
                     </span>
                     <h2 id="consumptionEntryNoticeMessage">@Model.EntryNotice</h2>
                     <button type="button" class="closeout-button primary" data-bs-dismiss="modal">Đóng</button>
@@ -350,6 +350,20 @@
         <script>bootstrap.Modal.getOrCreateInstance(document.getElementById("consumptionEntry")).show();</script>
     }
     <script>
+        const quantityInput = document.getElementById('QuantityKg');
+        quantityInput?.addEventListener('invalid', () => {
+            quantityInput.setCustomValidity('');
+            const validity = quantityInput.validity;
+            const message = validity.valueMissing ? 'Vui lòng nhập tổng nguyên liệu đã sử dụng trong ca.'
+                : validity.rangeUnderflow ? 'Khối lượng phải lớn hơn 0.'
+                : validity.rangeOverflow ? 'Khối lượng vượt quá giới hạn cho phép.'
+                : validity.stepMismatch ? 'Khối lượng chỉ được có tối đa 2 chữ số thập phân.'
+                : 'Vui lòng nhập khối lượng hợp lệ.';
+            quantityInput.setCustomValidity(message);
+        });
+        quantityInput?.addEventListener('input', () => quantityInput.setCustomValidity(''));
+        quantityInput?.form?.addEventListener('reset', () => quantityInput.setCustomValidity(''));
+
         function showModal(id) {
             const el = document.getElementById(id);
             if (el) el.classList.add('show');

@@ -1,6 +1,5 @@
 @model BATT_PPMS.Pages.Warehouse.ConsumptionModel
 
-<partial name="_CloseoutNotifications" model="Model.Notices" />
 @if (Model.ErrorMessage != null) {
     <div class="closeout-message error" role="alert">
         <i class="bi bi-exclamation-triangle-fill" style="margin-right: 6px;"></i> @Model.ErrorMessage
@@ -17,7 +16,7 @@
         <form method="get" class="closeout-filter" style="margin-left: 0;">
             <div class="usage-filter-field">
                 <label class="plan-filter-label" for="consumptionDate">Ngày làm việc</label>
-                <input id="consumptionDate" type="date" name="DateFilter" value="@Model.DateFilterInput" required="@Model.StaffView" />
+                <input id="consumptionDate" type="date" name="DateFilter" value="@(Model.StaffView ? Model.NavigationDateInput : Model.DateFilterInput)" required="@Model.StaffView" />
             </div>
             <div class="usage-filter-field">
                 <label for="consumptionStatus">Trạng thái</label>

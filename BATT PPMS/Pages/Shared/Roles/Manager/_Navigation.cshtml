@@ -4,8 +4,6 @@
     var counts = Model.Counts;
     var tab = ViewContext.HttpContext.Request.Query["tab"].ToString();
     var shiftReportActive = ap == "ShiftReport";
-    var receiptReportActive = shiftReportActive && tab == "receipts";
-    var materialReportActive = shiftReportActive && !receiptReportActive;
 }
 <div class="owner-nav-section">
     <div class="owner-nav-label">Tổng quan</div>
@@ -43,17 +41,7 @@
         <a class="nav-item @(ap == "Finance" && tab == "customer-debts" ? "active" : "")" href="/Finance/Index?tab=customer-debts"><i class="bi bi-people" aria-hidden="true"></i><span>Công nợ khách hàng</span></a>
         <a class="nav-item @(ap == "Finance" && tab == "supplier-debts" ? "active" : "")" href="/Finance/Index?tab=supplier-debts"><i class="bi bi-buildings" aria-hidden="true"></i><span>Công nợ nhà phân phối</span></a>
     </details>
-    <details class="owner-nav-details" open="@shiftReportActive">
-        <summary class="nav-item">
-            <i class="bi bi-clipboard-data" aria-hidden="true"></i><span>Báo cáo cuối ca</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </summary>
-        <a class="nav-item @(materialReportActive ? "active" : "")" asp-page="/ShiftReports/Index" asp-route-tab="materials"
-           aria-current="@(materialReportActive ? "page" : null)">
-            <i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Nguyên liệu tiêu thụ</span>
-        </a>
-        <a class="nav-item @(receiptReportActive ? "active" : "")" asp-page="/ShiftReports/Index" asp-route-tab="receipts"
-           aria-current="@(receiptReportActive ? "page" : null)">
-            <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span>Yêu cầu nhập kho thành phẩm</span>
-        </a>
-    </details>
+    <a class="nav-item @(shiftReportActive ? "active" : "")" asp-page="/ShiftReports/Daily" aria-current="@(shiftReportActive ? "page" : null)">
+        <i class="bi bi-clipboard-data" aria-hidden="true"></i><span>Báo cáo theo ngày xuất</span>
+    </a>
 </div>

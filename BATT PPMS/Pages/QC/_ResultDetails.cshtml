@@ -55,7 +55,7 @@
                         <legend>Chỉ tiêu kiểm tra</legend>
                         <dl class="qc-details qc-detail-measurements">
                             <div><dt>Màu sắc viên</dt><dd>@result.PelletColor</dd></div>
-                            <div><dt>Độ dài viên</dt><dd>@result.PelletLengthMm.ToString("0.##") mm</dd></div>
+                            <div><dt>Độ dài viên</dt><dd>@((result.PelletLengthMm / 10m).ToString("0.###")) cm</dd></div>
                             <div><dt>Độ nén</dt><dd>@result.Compaction</dd></div>
                             <div><dt>Độ tro</dt><dd>@result.AshPercent.ToString("0.##")%</dd></div>
                             <div><dt>Tạp chất</dt><dd>@(result.HasImpurities ? "Có" : "Không")</dd></div>

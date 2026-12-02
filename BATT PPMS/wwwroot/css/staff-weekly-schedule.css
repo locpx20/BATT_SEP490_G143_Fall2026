@@ -40,7 +40,7 @@
 .staff-schedule-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .staff-schedule-edit, .staff-schedule-delete { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #cdded3; border-radius: 6px; background: #f5f8f4; color: #215c49; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .staff-schedule-delete { color: #a55449; border-color: #e6c8c1; background: #fcf4f1; }
-.staff-schedule-confirm { width: min(440px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--schedule-border, #dce3de); border-radius: 14px; color: #243d35; }
+.staff-schedule-confirm { position: fixed; inset: 0; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-y: auto; border: 1px solid var(--schedule-border, #dce3de); border-radius: 14px; color: #243d35; }
 .staff-schedule-confirm::backdrop { background: rgb(20 46 37 / 52%); }
 .staff-schedule-confirm h2 { margin: 0 0 14px; font-size: 21px; }
 .staff-schedule-confirm p { margin: 0 0 20px; }

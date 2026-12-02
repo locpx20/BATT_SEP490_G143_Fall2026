@@ -1,10 +1,11 @@
 @model BATT_PPMS.Pages.Personnel.IndexModel
 @using BATT_PPMS.Pages.Personnel
+@using PersonnelIndexModel = BATT_PPMS.Pages.Personnel.IndexModel
 @using BATT_PPMS.Helpers
 @using System.Globalization
 @{
     var editing = Model.IsEditingPlan;
-    var shifts = editing ? new[] { Model.EditShift! } : IndexModel.ProductionShifts;
+    var shifts = editing ? new[] { Model.EditShift! } : PersonnelIndexModel.ProductionShifts;
     var today = Model.Today;
 }
 
@@ -63,7 +64,7 @@
             var shift = shifts[i];
             var shiftInput = Model.ShiftInputs[i];
             var scheduled = !editing && Model.ExistingCreateShifts.Contains(shift, StringComparer.OrdinalIgnoreCase);
-            var mode = editing ? shiftInput.Mode ?? IndexModel.ShiftMode.Work : shiftInput.SelectedMode;
+            var mode = editing ? shiftInput.Mode ?? PersonnelIndexModel.ShiftMode.Work : shiftInput.SelectedMode;
             var workersByStage = shiftInput.StaffByStage;
             <section class="labor-form-shift" aria-labelledby="labor-form-shift-@i" data-plan-shift="@shift">
                 @if (!editing) {
@@ -72,7 +73,7 @@
                 <header>
                     <div>
                         <h2 id="labor-form-shift-@i">@shift</h2>
-                        <span><i class="bi bi-clock" aria-hidden="true"></i> @IndexModel.ShiftHours(shift)</span>
+                        <span><i class="bi bi-clock" aria-hidden="true"></i> @PersonnelIndexModel.ShiftHours(shift)</span>
                     </div>
                     @if (!editing) {
                         <div data-plan-existing hidden="@(!scheduled)">
@@ -88,10 +89,10 @@
                         <label asp-for="ShiftInputs[i].Mode">Lịch @shift.ToLowerInvariant()</label>
                         <select asp-for="ShiftInputs[i].Mode" data-plan-mode disabled="@scheduled">
                             @if (!editing) {
-                                <option value="" hidden selected="@(mode == IndexModel.ShiftMode.Skip)">Chọn lịch ca</option>
+                                <option value="" hidden selected="@(mode == PersonnelIndexModel.ShiftMode.Skip)">Chọn lịch ca</option>
                             }
-                            <option value="Work" selected="@(mode == IndexModel.ShiftMode.Work)">Phân công</option>
-                            <option value="Off" selected="@(mode == IndexModel.ShiftMode.Off)" disabled="@(Model.NewPlanDate != today)">Nghỉ</option>
+                            <option value="Work" selected="@(mode == PersonnelIndexModel.ShiftMode.Work)">Phân công</option>
+                            <option value="Off" selected="@(mode == PersonnelIndexModel.ShiftMode.Off)" disabled="@(Model.NewPlanDate != today)">Nghỉ</option>
                         </select>
                     </div>
                 </header>
@@ -99,20 +100,20 @@
                     <div class="labor-form-quantities">
                         <div>
                             <label asp-for="ShiftInputs[i].ExpectedMaterialKg">Nguyên liệu tiêu thụ dự kiến cho 1 ca (kg)</label>
-                            <input asp-for="ShiftInputs[i].ExpectedMaterialKg" type="number" inputmode="decimal" data-positive-decimal min="0.01" max="9999999999.99" step="0.01" data-plan-quantity />
+                            <input asp-for="ShiftInputs[i].ExpectedMaterialKg" type="number" inputmode="decimal" data-positive-decimal min="0.01" max="9999999999.99" step="0.01" data-plan-quantity data-plan-material />
                         </div>
                         <div>
                             <label asp-for="ShiftInputs[i].ExpectedFinishedKg">Thành phẩm dự kiến (kg)</label>
-                            <input asp-for="ShiftInputs[i].ExpectedFinishedKg" type="number" inputmode="decimal" data-positive-decimal min="0.01" max="9999999999.99" step="0.01" data-plan-quantity />
+                            <input asp-for="ShiftInputs[i].ExpectedFinishedKg" type="number" min="0.01" max="9999999999.99" step="0.01" data-plan-quantity data-plan-finished readonly />
                         </div>
                     </div>
                     <div class="labor-form-stages">
-                        @for (var stageIndex = 0; stageIndex < IndexModel.ProductionStages.Count; stageIndex++) {
-                            var stage = IndexModel.ProductionStages[stageIndex];
+                        @for (var stageIndex = 0; stageIndex < PersonnelIndexModel.ProductionStages.Count; stageIndex++) {
+                            var stage = PersonnelIndexModel.ProductionStages[stageIndex];
                             var fieldName = $"ShiftInputs[{i}].Stage{stageIndex + 1}StaffIds";
                             <div class="labor-stage-row">
-                                <strong>@stage.Name</strong>
-                                <details class="plan-staff-picker" data-staff-picker>
+                                <strong>@stage.Name @if (stageIndex == 0) { <span aria-label="bắt buộc">*</span> }</strong>
+                                <details class="plan-staff-picker" data-staff-picker data-staff-required="@(stageIndex == 0 ? "true" : "false")">
                                     <summary>
                                         <span data-staff-caption>Chọn công nhân</span>
                                         <span class="plan-staff-count" data-staff-count hidden></span>

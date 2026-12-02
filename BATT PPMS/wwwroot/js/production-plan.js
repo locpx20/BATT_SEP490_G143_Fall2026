@@ -134,8 +134,30 @@
         }
     }
 
-    shifts.forEach(shift => shift.querySelector('[data-plan-mode]')
-        .addEventListener('change', () => updateShift(shift)));
+    shifts.forEach(shift => {
+        shift.querySelector('[data-plan-mode]').addEventListener('change', () => updateShift(shift));
+        const material = shift.querySelector('[data-plan-material]');
+        const finished = shift.querySelector('[data-plan-finished]');
+        if (material && finished) {
+            const calculate = () => {
+                material.setCustomValidity('');
+                const kg = material.valueAsNumber;
+                finished.value = Number.isFinite(kg) && kg > 0
+                    ? (Math.round(kg * 4 / 9 * 100) / 100).toFixed(2) : '';
+            };
+            material.addEventListener('input', calculate);
+            material.addEventListener('invalid', () => {
+                material.setCustomValidity('');
+                const validity = material.validity;
+                material.setCustomValidity(validity.valueMissing ? 'Vui lòng nhập nguyên liệu tiêu thụ dự kiến.'
+                    : validity.rangeUnderflow ? 'Khối lượng nguyên liệu phải lớn hơn 0 kg.'
+                    : validity.rangeOverflow ? 'Khối lượng nguyên liệu vượt quá giới hạn cho phép.'
+                    : validity.stepMismatch ? 'Khối lượng nguyên liệu có tối đa 2 chữ số thập phân.'
+                    : 'Vui lòng nhập khối lượng nguyên liệu hợp lệ.');
+            });
+            calculate();
+        }
+    });
     if (form.dataset.scheduledUrl) date.addEventListener('change', loadScheduledShifts);
     shifts.forEach(updateShift);
 
@@ -149,7 +171,8 @@
         const count = picker.querySelector('[data-staff-count]');
         count.textContent = selected.length;
         count.hidden = !selected.length;
-        if (inputs[0]) inputs[0].setCustomValidity(selected.length ? '' : 'Chọn ít nhất một công nhân cho máy/công đoạn này.');
+        if (inputs[0]) inputs[0].setCustomValidity(picker.dataset.staffRequired === 'true' && !selected.length
+            ? 'Chọn ít nhất một công nhân cho công đoạn băm nguyên liệu.' : '');
     }
     pickers.forEach(picker => {
         refresh(picker);

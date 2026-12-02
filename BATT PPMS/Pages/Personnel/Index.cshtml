@@ -1,6 +1,7 @@
 @page
 @model BATT_PPMS.Pages.Personnel.IndexModel
 @using BATT_PPMS.Pages.Personnel
+@using PersonnelIndexModel = BATT_PPMS.Pages.Personnel.IndexModel
 @using System.Globalization
 @{
     ViewData["Title"] = Model.IsStaffView || Model.IsWarehouseView ? "Lịch sản xuất hàng ngày"
@@ -123,7 +124,7 @@
                     <label asp-for="ShiftFilter">Ca sản xuất</label>
                     <select asp-for="ShiftFilter">
                         <option value="">Tất cả ca</option>
-                        @foreach (var shift in IndexModel.ProductionShifts) {
+                        @foreach (var shift in PersonnelIndexModel.ProductionShifts) {
                             <option value="@shift">@shift</option>
                         }
                     </select>
@@ -144,11 +145,11 @@
             <nav class="labor-shift-index" aria-label="Chọn ca sản xuất">
                 <a asp-page="./Index" asp-route-PlanDate="@dateValue" asp-route-StatusFilter="@Model.StatusFilter"
                    asp-route-SearchTerm="@Model.SearchTerm" aria-current="@(allShifts ? "page" : null)">Tất cả ca</a>
-                @foreach (var shift in IndexModel.ProductionShifts) {
+                @foreach (var shift in PersonnelIndexModel.ProductionShifts) {
                     <a asp-page="./Index" asp-route-PlanDate="@dateValue" asp-route-ShiftFilter="@shift"
                        asp-route-StatusFilter="@Model.StatusFilter" asp-route-SearchTerm="@Model.SearchTerm"
                        aria-current="@(Model.ShiftFilter == shift ? "page" : null)">
-                        @shift <span>@IndexModel.ShiftHours(shift)</span>
+                        @shift <span>@PersonnelIndexModel.ShiftHours(shift)</span>
                     </a>
                 }
             </nav>
@@ -163,7 +164,7 @@
         }
         @foreach (var plan in Model.Plans) {
             var projection = plan.Shift == null ? null : Model.ShiftPlans.GetValueOrDefault(plan.Shift);
-            var hours = IndexModel.ShiftHours(plan.Shift);
+            var hours = PersonnelIndexModel.ShiftHours(plan.Shift);
             var isDayOff = plan.Status == "Off";
             <section id="labor-shift-@plan.PlanId" class="labor-shift" aria-labelledby="labor-shift-title-@plan.PlanId">
                 <header class="labor-shift-head">
@@ -172,9 +173,9 @@
                             <h2 id="labor-shift-title-@plan.PlanId">@(plan.Shift ?? "Chưa ghi nhận ca")</h2>
                             @if (hours.Length > 0) { <span><i class="bi bi-clock" aria-hidden="true"></i> @hours</span> }
                         </div>
-                        <span class="labor-status" data-status="@plan.Status">@IndexModel.AssignmentStatusLabel(plan.Status)</span>
+                        <span class="labor-status" data-status="@plan.Status">@PersonnelIndexModel.AssignmentStatusLabel(plan.Status)</span>
                         @if (Model.CanCreatePlan && day == Model.Today && plan.Shift is { } shift
-                            && IndexModel.ProductionShifts.Contains(shift) && plan.Status != "Cancelled") {
+                            && PersonnelIndexModel.ProductionShifts.Contains(shift) && plan.Status != "Cancelled") {
                             <a class="labor-button" asp-page="./Index" asp-route-PlanDate="@dateValue" asp-route-EditShift="@shift"
                                aria-label="Chỉnh sửa @shift"><i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa</a>
                         }
@@ -196,7 +197,7 @@
                 <table class="labor-table" aria-labelledby="labor-shift-title-@plan.PlanId">
                     <thead><tr><th scope="col">Công đoạn</th><th scope="col">Nhân viên</th><th scope="col">Người phân công</th></tr></thead>
                     <tbody>
-                        @foreach (var stage in IndexModel.GetStageGroupsForPlan(plan)) {
+                        @foreach (var stage in PersonnelIndexModel.GetStageGroupsForPlan(plan)) {
                             var assigners = stage.Assignments.Select(a => a.AssignedByNavigation?.FullName).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().ToList();
                             <tr>
                                 <th scope="row">@stage.TaskDescription</th>

@@ -5,7 +5,7 @@ public sealed class QcResultInput
     public int RequestId { get; set; }
     public string? PelletColor { get; set; }
     public string? PelletDescription { get; set; }
-    public decimal? PelletLengthMm { get; set; }
+    public decimal? PelletLengthCm { get; set; }
     public string? Compaction { get; set; }
     public decimal? AshPercent { get; set; }
     public bool? HasImpurities { get; set; }

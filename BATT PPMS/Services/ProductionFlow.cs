@@ -244,17 +244,20 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
         await Actor(qc, RoleConstants.QCStaff);
         Need(input.Grade is "A" or "B", "Vui lòng chọn hàng loại A hoặc hàng loại B.");
         Need(input.HasImpurities.HasValue, "Vui lòng chọn có hoặc không có tạp chất.");
-        Need(input.PelletLengthMm is > 0 and <= 999999.99m && decimal.Round(input.PelletLengthMm.Value, 2) == input.PelletLengthMm,
-            "Độ dài viên phải lớn hơn 0 mm và có tối đa 2 chữ số thập phân.");
+        Need(input.PelletLengthCm is > 0 and <= 5000m && decimal.Round(input.PelletLengthCm.Value, 2) == input.PelletLengthCm,
+            "Độ dài viên phải lớn hơn 0, không quá 5.000 cm và có tối đa 2 chữ số thập phân.");
+        Need(input.Compaction is "Cao" or "Thấp", "Vui lòng chọn độ nén cao hoặc thấp.");
         Need(input.AshPercent is >= 0 and <= 100 && decimal.Round(input.AshPercent.Value, 2) == input.AshPercent,
             "Độ tro phải từ 0 đến 100% và có tối đa 2 chữ số thập phân.");
         var text = Text(input.Note, 5000, "kết luận kiểm tra", true);
+        var pelletColor = Text(input.PelletColor, 100, "màu sắc viên", true)!;
+        Need(System.Text.RegularExpressions.Regex.IsMatch(pelletColor, @"^[\p{L}\p{M}\s]+$"), "Màu sắc viên chỉ được nhập chữ và khoảng trắng.");
         var details = new ProductionQcResult
         {
             RequestId = input.RequestId,
-            PelletColor = Text(input.PelletColor, 100, "màu sắc viên", true)!,
+            PelletColor = pelletColor,
             PelletDescription = Text(input.PelletDescription, 1000, "mô tả viên", true)!,
-            PelletLengthMm = input.PelletLengthMm!.Value,
+            PelletLengthMm = input.PelletLengthCm!.Value * 10m,
             Compaction = Text(input.Compaction, 100, "độ nén", true)!,
             AshPercent = input.AshPercent!.Value,
             HasImpurities = input.HasImpurities!.Value,
@@ -326,6 +329,10 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public Task<int> SaveConsumption(int staff, int assignmentId, List<MaterialUsageInput> materials, string? note, int reportId = 0,
         DateOnly? selectedDate = null, string? selectedShift = null) => Change(async () => {
         await Actor(staff, RoleConstants.Staff); var assignment = await OwnAssignment(assignmentId, staff);
+        var availableKg = await db.RawMaterials.Where(x => x.Unit.Trim().ToLower() == "kg")
+            .SumAsync(x => (decimal?)x.CurrentQuantity) ?? 0;
+        Need(materials.Sum(x => x.Quantity ?? 0) <= availableKg,
+            $"Khối lượng tiêu thụ không được vượt quá tồn kho hiện tại ({availableKg:N2} kg).");
         var canReport = ProductionAssignmentTasks.IsChipping(assignment.TaskDescription);
         if (!canReport && reportId > 0)
         {

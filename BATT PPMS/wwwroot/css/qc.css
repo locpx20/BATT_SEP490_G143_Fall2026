@@ -180,6 +180,7 @@
 .qc-lot-facts dt { color: var(--co-muted); font-size: 13px; }
 .qc-lot-facts dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 #qc-result-lot { font-family: ui-monospace, monospace; }
+.qc-field-error { color: #a13c32; font-size: 13px; }
 
 .qc-result-section {
     min-inline-size: 0;

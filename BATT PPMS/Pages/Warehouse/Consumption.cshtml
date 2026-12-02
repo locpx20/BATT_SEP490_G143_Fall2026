@@ -164,7 +164,9 @@
                                 </div>
                                 <div class="closeout-field">
                                     <label for="QuantityKg">Tổng nguyên liệu đã sử dụng trong ca (kg)</label>
-                                    <input id="QuantityKg" name="QuantityKg" type="number" inputmode="decimal" data-positive-decimal value="@(Model.QuantityKg > 0 ? Model.QuantityKg.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)" min="0.01" max="9999999999.99" step="0.01" placeholder="Nhập khối lượng đã sử dụng" required />
+                                    <input id="QuantityKg" type="text" inputmode="decimal" autocomplete="off" data-max-kg="@Math.Min(Model.AvailableStockKg, 9999999999.99m).ToString(System.Globalization.CultureInfo.InvariantCulture)" value="@(Model.QuantityKg > 0 ? Model.QuantityKg.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) : null)" placeholder="Nhập khối lượng đã sử dụng" required />
+                                    <input id="QuantityKgValue" name="QuantityKg" type="hidden" value="@(Model.QuantityKg > 0 ? Model.QuantityKg.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)" />
+                                    <small>Tồn kho nguyên liệu hiện tại: @Model.AvailableStockKg.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) kg</small>
                                 </div>
                                 <div class="closeout-field">
                                     <label for="Note">Ghi chú ca làm việc</label>
@@ -351,18 +353,39 @@
     }
     <script>
         const quantityInput = document.getElementById('QuantityKg');
-        quantityInput?.addEventListener('invalid', () => {
-            quantityInput.setCustomValidity('');
-            const validity = quantityInput.validity;
-            const message = validity.valueMissing ? 'Vui lòng nhập tổng nguyên liệu đã sử dụng trong ca.'
-                : validity.rangeUnderflow ? 'Khối lượng phải lớn hơn 0.'
-                : validity.rangeOverflow ? 'Khối lượng vượt quá giới hạn cho phép.'
-                : validity.stepMismatch ? 'Khối lượng chỉ được có tối đa 2 chữ số thập phân.'
-                : 'Vui lòng nhập khối lượng hợp lệ.';
+        const quantityValue = document.getElementById('QuantityKgValue');
+        function updateQuantity() {
+            if (!quantityInput || !quantityValue) return;
+            const oldValue = quantityInput.value;
+            const cursor = quantityInput.selectionStart ?? oldValue.length;
+            const beforeCursor = oldValue.slice(0, cursor).replace(/[^0-9,]/g, '').length;
+            const cleaned = oldValue.replace(/[^0-9,]/g, '');
+            const comma = cleaned.indexOf(',');
+            const integer = (comma < 0 ? cleaned : cleaned.slice(0, comma)).replace(/^0+(?=\d)/, '');
+            const fraction = comma < 0 ? null : cleaned.slice(comma + 1).replace(/,/g, '');
+            quantityInput.value = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction === null ? '' : ',' + fraction);
+            let position = 0, counted = 0;
+            while (position < quantityInput.value.length && counted < beforeCursor) {
+                if (/[0-9,]/.test(quantityInput.value[position])) counted++;
+                position++;
+            }
+            quantityInput.setSelectionRange(position, position);
+            const normalized = integer + (fraction === null ? '' : '.' + fraction);
+            const amount = Number(normalized);
+            let message = '';
+            if (!integer) message = 'Vui lòng nhập tổng nguyên liệu đã sử dụng trong ca.';
+            else if (fraction !== null && (!fraction.length || fraction.length > 2)) message = 'Vui lòng nhập tối đa 2 chữ số thập phân.';
+            else if (amount <= 0) message = 'Khối lượng phải lớn hơn 0.';
+            else if (amount > Number(quantityInput.dataset.maxKg)) message = 'Khối lượng tiêu thụ không được vượt quá tồn kho hiện tại.';
             quantityInput.setCustomValidity(message);
+            quantityValue.value = message ? '' : normalized;
+        }
+        quantityInput?.addEventListener('input', updateQuantity);
+        quantityInput?.addEventListener('invalid', () => {
+            if (!quantityInput.value) quantityInput.setCustomValidity('Vui lòng nhập tổng nguyên liệu đã sử dụng trong ca.');
         });
-        quantityInput?.addEventListener('input', () => quantityInput.setCustomValidity(''));
-        quantityInput?.form?.addEventListener('reset', () => quantityInput.setCustomValidity(''));
+        quantityInput?.form?.addEventListener('reset', () => setTimeout(updateQuantity, 0));
+        if (quantityInput?.value) updateQuantity();
 
         function showModal(id) {
             const el = document.getElementById(id);

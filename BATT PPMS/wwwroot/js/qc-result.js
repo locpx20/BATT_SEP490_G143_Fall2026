@@ -2,6 +2,63 @@
     const modal = document.getElementById('qc-result');
     if (!modal) return;
 
+    const color = modal.querySelector('#ResultInput_PelletColor');
+    const colorError = modal.querySelector('#qc-color-error');
+    function showError(element, message) {
+        if (!element) return;
+        element.textContent = message;
+        element.hidden = !message;
+    }
+    function checkColor() {
+        if (!color) return;
+        const cleaned = color.value.replace(/[^\p{L}\p{M}\s]/gu, '');
+        const rejected = cleaned !== color.value;
+        if (rejected) color.value = cleaned;
+        showError(colorError, rejected ? 'Màu sắc viên chỉ được nhập chữ và khoảng trắng.' : '');
+    }
+    color?.addEventListener('input', event => { if (!event.isComposing) checkColor(); });
+    color?.addEventListener('compositionend', checkColor);
+    color?.addEventListener('change', checkColor);
+
+    function numericField(id, errorId, max, label, min) {
+        const field = modal.querySelector(id);
+        const error = modal.querySelector(errorId);
+        if (!field) return;
+        const onlyNumbers = `${label} chỉ được nhập số.`;
+        function check() {
+            const value = field.valueAsNumber;
+            let message = '';
+            if (field.validity.badInput) message = onlyNumbers;
+            else if (!Number.isNaN(value) && (value < min || value > max))
+                message = `${label} phải ${min === 0 ? 'từ 0' : 'lớn hơn 0'} đến ${max === 5000 ? '5.000 cm' : '100%'}.`;
+            else if (field.validity.stepMismatch) message = `${label} có tối đa 2 chữ số thập phân.`;
+            field.setCustomValidity(message);
+            showError(error, message);
+        }
+        field.addEventListener('keydown', event => {
+            if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1 && !/^[0-9.,]$/.test(event.key)) {
+                event.preventDefault();
+                showError(error, onlyNumbers);
+            }
+        });
+        field.addEventListener('beforeinput', event => {
+            if (event.inputType === 'insertText' && event.data && /[^0-9.,]/.test(event.data)) {
+                event.preventDefault();
+                showError(error, onlyNumbers);
+            }
+        });
+        field.addEventListener('paste', event => {
+            if (!/^\d+(?:[.,]\d{0,2})?$/.test(event.clipboardData.getData('text').trim())) {
+                event.preventDefault();
+                showError(error, onlyNumbers);
+            }
+        });
+        field.addEventListener('input', check);
+        field.addEventListener('change', check);
+    }
+    numericField('#ResultInput_PelletLengthCm', '#qc-length-error', 5000, 'Độ dài viên', 0.01);
+    numericField('#ResultInput_AshPercent', '#qc-ash-error', 100, 'Độ tro', 0);
+
     const image = modal.querySelector('#qc-result-image');
     const imageName = modal.querySelector('#qc-result-image-name');
     function showImageName() {

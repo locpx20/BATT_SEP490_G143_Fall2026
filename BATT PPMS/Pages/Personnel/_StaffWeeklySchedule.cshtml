@@ -1,6 +1,7 @@
 @model BATT_PPMS.Pages.Personnel.IndexModel
 @using BATT_PPMS.Helpers
 @using BATT_PPMS.Pages.Personnel
+@using PersonnelIndexModel = BATT_PPMS.Pages.Personnel.IndexModel
 @using System.Globalization
 @{
     var vi = CultureInfo.GetCultureInfo("vi-VN");
@@ -8,7 +9,7 @@
     var selectedDay = Model.SelectedScheduleDate;
     var selectedDayValue = selectedDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var days = Model.IsDaySchedule ? new[] { selectedDay } : Enumerable.Range(0, 7).Select(offset => Model.StaffWeekStart.AddDays(offset)).ToArray();
-    var stageOrder = IndexModel.ProductionStages
+    var stageOrder = PersonnelIndexModel.ProductionStages
         .Select((stage, index) => (Name: ProductionAssignmentTasks.MachineName(stage.TaskDescription), Index: index))
         .ToDictionary(stage => stage.Name, stage => stage.Index, StringComparer.OrdinalIgnoreCase);
 }
@@ -45,7 +46,7 @@
         <div>
                 <nav class="staff-schedule-views" aria-label="Chế độ xem lịch">
                     <a class="staff-schedule-view @(Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="day" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(Model.IsDaySchedule ? "page" : null)">Theo ngày</a>
-                    <a class="staff-schedule-view @(!Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@IndexModel.FormatWeek(selectedDay)" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(!Model.IsDaySchedule ? "page" : null)">Theo tuần</a>
+                    <a class="staff-schedule-view @(!Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(selectedDay)" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(!Model.IsDaySchedule ? "page" : null)">Theo tuần</a>
                 </nav>
             @if (Model.IsDaySchedule) {
             <form method="get" asp-page="./Index" class="staff-schedule-picker">
@@ -71,21 +72,21 @@
                 <input type="hidden" name="ShiftFilter" value="@Model.ShiftFilter" />
                 <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
                 <label for="staff-schedule-week">Chọn tuần</label>
-                <input type="week" id="staff-schedule-week" name="Week" value="@IndexModel.FormatWeek(Model.StaffWeekStart)"
+                <input type="week" id="staff-schedule-week" name="Week" value="@PersonnelIndexModel.FormatWeek(Model.StaffWeekStart)"
                        placeholder="2026-W46" pattern="[0-9]{4}-W[0-9]{2}" title="Nhập năm và số tuần, ví dụ 2026-W46" required />
                 <noscript><button type="submit" class="staff-schedule-link">Xem tuần</button></noscript>
             </form>
             <nav class="staff-schedule-weeks" aria-label="Điều hướng theo tuần">
                 @if (Model.PreviousStaffWeek is { } previous) {
-                    <a class="staff-schedule-link" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@IndexModel.FormatWeek(previous)" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter">
+                    <a class="staff-schedule-link" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(previous)" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter">
                         <i class="bi bi-arrow-left" aria-hidden="true"></i> Tuần trước
                     </a>
                 }
-                <a class="staff-schedule-link staff-schedule-current" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@IndexModel.FormatWeek(today)" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter">
+                <a class="staff-schedule-link staff-schedule-current" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(today)" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter">
                     <i class="bi bi-calendar-check" aria-hidden="true"></i> Tuần hiện tại
                 </a>
                 @if (Model.NextStaffWeek is { } next) {
-                    <a class="staff-schedule-link" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@IndexModel.FormatWeek(next)" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter">
+                    <a class="staff-schedule-link" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(next)" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter">
                         Tuần sau <i class="bi bi-arrow-right" aria-hidden="true"></i>
                     </a>
                 }
@@ -99,7 +100,7 @@
             <p><strong>Chú thích</strong> · Lịch theo ca và phân công tại từng công đoạn.</p>
             <div class="staff-schedule-guide-columns">
                 <ul>
-                    <li><strong>Giờ làm việc:</strong> @string.Join(", ", IndexModel.ProductionShifts.Select(shift => $"{shift} ({IndexModel.ShiftHours(shift)})")).</li>
+                    <li><strong>Giờ làm việc:</strong> @string.Join(", ", PersonnelIndexModel.ProductionShifts.Select(shift => $"{shift} ({PersonnelIndexModel.ShiftHours(shift)})")).</li>
                     <li><strong>Nghỉ:</strong> Ca được quản lý đánh dấu nghỉ.</li>
                     <li><strong>Dấu —:</strong> Ca chưa có phân công.</li>
                 </ul>
@@ -120,9 +121,9 @@
         @if (Model.CanCreatePlan || Model.IsOwnerView) {
             <form method="get" asp-page="./Index" class="staff-schedule-manager-filters">
                 <input type="hidden" name="ScheduleView" value="@(Model.IsDaySchedule ? "day" : "week")" />
-                @if (Model.IsDaySchedule) { <input type="hidden" name="PlanDate" value="@selectedDayValue" /> } else { <input type="hidden" name="Week" value="@IndexModel.FormatWeek(Model.StaffWeekStart)" /> }
-                <label>Ca sản xuất <select name="ShiftFilter"><option value="">Tất cả ca</option>@foreach (var item in IndexModel.ProductionShifts) { <option value="@item" selected="@(Model.ShiftFilter == item)">@item</option> }</select></label>
-                <label>Trạng thái <select name="StatusFilter"><option value="">Tất cả trạng thái</option>@foreach (var status in new[] { "Assigned", "InProgress", "Rejected", "Completed", "Cancelled", "Off" }) { <option value="@status" selected="@(Model.StatusFilter == status)">@IndexModel.AssignmentStatusLabel(status)</option> }</select></label>
+                @if (Model.IsDaySchedule) { <input type="hidden" name="PlanDate" value="@selectedDayValue" /> } else { <input type="hidden" name="Week" value="@PersonnelIndexModel.FormatWeek(Model.StaffWeekStart)" /> }
+                <label>Ca sản xuất <select name="ShiftFilter"><option value="">Tất cả ca</option>@foreach (var item in PersonnelIndexModel.ProductionShifts) { <option value="@item" selected="@(Model.ShiftFilter == item)">@item</option> }</select></label>
+                <label>Trạng thái <select name="StatusFilter"><option value="">Tất cả trạng thái</option>@foreach (var status in new[] { "Assigned", "InProgress", "Rejected", "Completed", "Cancelled", "Off" }) { <option value="@status" selected="@(Model.StatusFilter == status)">@PersonnelIndexModel.AssignmentStatusLabel(status)</option> }</select></label>
                 <button class="staff-schedule-link" type="submit">Tìm kiếm</button>
             </form>
         }
@@ -140,11 +141,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var shift in IndexModel.ProductionShifts.Where(shift => Model.IsStaffView || string.IsNullOrEmpty(Model.ShiftFilter) || Model.ShiftFilter == "ALL" || Model.ShiftFilter == shift)) {
+                    @foreach (var shift in PersonnelIndexModel.ProductionShifts.Where(shift => Model.IsStaffView || string.IsNullOrEmpty(Model.ShiftFilter) || Model.ShiftFilter == "ALL" || Model.ShiftFilter == shift)) {
                         <tr>
                             <th scope="row" class="staff-schedule-shift">
                                 @shift
-                                <span>@IndexModel.ShiftHours(shift)</span>
+                                <span>@PersonnelIndexModel.ShiftHours(shift)</span>
                             </th>
                             @foreach (var day in days) {
                                 var cell = Model.StaffWeekSchedule.GetValueOrDefault((day, shift));
@@ -153,7 +154,7 @@
                                     @if (cell is null) {
                                         <span class="staff-schedule-empty" aria-hidden="true">—</span><span class="visually-hidden">Chưa có phân công</span>
                                     } else {
-                                        <span class="staff-schedule-status" data-status="@cell.Status">@IndexModel.AssignmentStatusLabel(cell.Status)</span>
+                                        <span class="staff-schedule-status" data-status="@cell.Status">@PersonnelIndexModel.AssignmentStatusLabel(cell.Status)</span>
                                         @if (cell.Status != "Off") {
                                             <dl class="staff-schedule-estimates">
                                                 <div><dt>NL dự kiến</dt><dd>@(cell.Plan is { } plan ? $"{plan.ExpectedMaterialKg.ToString("N2", vi)} kg" : "—")</dd></div>

@@ -49,19 +49,26 @@
                         <div class="qc-fields">
                             <div class="closeout-field">
                                 <label asp-for="ResultInput.PelletColor">Màu sắc viên</label>
-                                <input asp-for="ResultInput.PelletColor" maxlength="100" placeholder="Ví dụ: nâu sáng" required />
+                                <input asp-for="ResultInput.PelletColor" maxlength="100" placeholder="Ví dụ: nâu sáng" aria-describedby="qc-color-error" required />
+                                <small id="qc-color-error" class="qc-field-error" role="status" hidden></small>
                             </div>
                             <div class="closeout-field">
-                                <label asp-for="ResultInput.PelletLengthMm">Độ dài viên (mm)</label>
-                                <input asp-for="ResultInput.PelletLengthMm" type="number" min="0.01" max="999999.99" step="0.01" required />
+                                <label asp-for="ResultInput.PelletLengthCm">Độ dài viên (cm)</label>
+                                <input asp-for="ResultInput.PelletLengthCm" type="number" inputmode="decimal" data-no-group min="0.01" max="5000" step="0.01" aria-describedby="qc-length-error" required />
+                                <small id="qc-length-error" class="qc-field-error" role="status" hidden></small>
                             </div>
                             <div class="closeout-field">
                                 <label asp-for="ResultInput.Compaction">Độ nén</label>
-                                <input asp-for="ResultInput.Compaction" maxlength="100" placeholder="Nhập giá trị kèm đơn vị hoặc mô tả" required />
+                                <select asp-for="ResultInput.Compaction" data-select-placeholder required>
+                                    <option value="" disabled hidden>Chọn độ nén</option>
+                                    <option value="Cao">Cao</option>
+                                    <option value="Thấp">Thấp</option>
+                                </select>
                             </div>
                             <div class="closeout-field">
                                 <label asp-for="ResultInput.AshPercent">Độ tro (%)</label>
-                                <input asp-for="ResultInput.AshPercent" type="number" min="0" max="100" step="0.01" required />
+                                <input asp-for="ResultInput.AshPercent" type="number" inputmode="decimal" min="0" max="100" step="0.01" aria-describedby="qc-ash-error" required />
+                                <small id="qc-ash-error" class="qc-field-error" role="status" hidden></small>
                             </div>
                             <div class="closeout-field">
                                 <label asp-for="ResultInput.HasImpurities">Tạp chất</label>

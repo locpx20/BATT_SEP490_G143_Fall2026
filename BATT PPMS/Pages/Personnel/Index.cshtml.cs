@@ -518,11 +518,15 @@ namespace BATT_PPMS.Pages.Personnel
             if (input.Note?.Length > 1000) return $"Ghi chú của {shift} tối đa 1.000 ký tự.";
             if (input.IsDayOff)
                 return NewPlanDate == Today ? null : "Chỉ được đánh dấu nghỉ cho ca của ngày hôm nay.";
-            if (!DailyMaterialPlanning.ValidQuantity(input.ExpectedMaterialKg ?? 0)
-                || !DailyMaterialPlanning.ValidQuantity(input.ExpectedFinishedKg ?? 0))
+            if (!DailyMaterialPlanning.ValidQuantity(input.ExpectedMaterialKg ?? 0))
                 return $"{shift} cần khối lượng nguyên liệu và thành phẩm lớn hơn 0 kg, tối đa 2 chữ số thập phân.";
-            if (input.StaffByStage.Any(staff => staff.Count == 0 || staff.Any(id => id <= 0)))
-                return $"Chọn ít nhất một công nhân cho mỗi công đoạn của {shift}.";
+            input.ExpectedFinishedKg = decimal.Round(input.ExpectedMaterialKg!.Value * 4m / 9m, 2, MidpointRounding.AwayFromZero);
+            if (!DailyMaterialPlanning.ValidQuantity(input.ExpectedFinishedKg.Value))
+                return $"{shift} cần khối lượng nguyên liệu đủ để thành phẩm dự kiến đạt ít nhất 0,01 kg.";
+            if (input.Stage1StaffIds.Count == 0)
+                return $"Chọn ít nhất một công nhân cho công đoạn băm nguyên liệu của {shift}.";
+            if (input.StaffByStage.Any(staff => staff.Any(id => id <= 0)))
+                return $"Danh sách công nhân của {shift} không hợp lệ.";
             return null;
         }
 

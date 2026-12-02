@@ -35,7 +35,7 @@
         .wh-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 14px; }
         .wh-search-input { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; color: #2d3748; outline: none; background: #ffffff; }
         .wh-search-input:focus { border-color: #1a4332; }
-        .wh-filter-group { display: flex; flex-direction: column; gap: 4px; }
+        .wh-filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 165px; }
         .wh-filter-label { font-size: 12px; color: #4a5568; font-weight: 500; }
         .wh-filter-select { padding: 8px 30px 8px 12px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; color: #2d3748; background-color: #ffffff; min-width: 150px; outline: none; cursor: pointer; }
         .wh-table { width: 100%; border-collapse: collapse; }
@@ -125,7 +125,7 @@ else
             {
                 var firstPending = Model.PendingInboundRequests.First();
                 <button type="button"
-                        onclick="openCreateImportModal(@firstPending.InboundRequestId)"
+                        onclick="openCreateImportModal(@firstPending.InboundRequestId, false)"
                         style="background: #1a4332; color: #ffffff; border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                     <i class="bi bi-plus-lg"></i>
                     <span>Lập Phiếu nhập kho (PNK)</span>
@@ -329,7 +329,7 @@ else
                                                 @if (Model.CanWarehouseConfirm && (r.Status == "WaitWarehouse" || r.Status == "Pending" || r.Status == "ImportRejected"))
                                                 {
                                                     <button type="button" class="wh-btn-approve" style="background: #1a4332;"
-                                                            onclick="openCreateImportModal(@r.InboundRequestId)">
+                                                            onclick="openCreateImportModal(@r.InboundRequestId, true)">
                                                         @(r.Status == "ImportRejected" ? "Lập lại PNK" : "Lập PNK")
                                                     </button>
                                                 }
@@ -594,7 +594,7 @@ else
     }
     <script src="~/js/purchase-flow.js" asp-append-version="true"></script>
     <script>
-        function openCreateImportModal(receiptId) {
+        function openCreateImportModal(receiptId, lockIr) {
             clearInputImage('ciWarehouseScalePhotoInput', 'ciWarehouseScalePreviewWrap', 'ciWarehouseScalePreviewImg', 'ciWarehouseScalePreviewName');
             clearInputImage('ciInvoicePhotoInput', 'ciInvoicePreviewWrap', 'ciInvoicePreviewImg', 'ciInvoicePreviewName');
             var sel = document.getElementById('ciReceiptSelect');
@@ -604,13 +604,27 @@ else
             if (sel) {
                 sel.dispatchEvent(new Event('change', { bubbles: true }));
             }
+
+            var selectWrap = document.getElementById('ciReceiptSelectWrap');
+            var lockedDisplay = document.getElementById('ciReceiptLockedDisplay');
+            if (selectWrap && lockedDisplay) {
+                if (lockIr && sel) {
+                    var selectedOpt = sel.options[sel.selectedIndex] || sel.options[0];
+                    lockedDisplay.value = selectedOpt ? selectedOpt.textContent.trim() : '';
+                    selectWrap.style.display = 'none';
+                    lockedDisplay.style.display = '';
+                } else {
+                    selectWrap.style.display = '';
+                    lockedDisplay.style.display = 'none';
+                }
+            }
             openPmModal('createImportModal');
         }
 
         function openCreateImportModalFromDetail() {
             var rId = document.getElementById('rdReceiptId').value;
             closePmModal('receiptDetailModal');
-            openCreateImportModal(rId);
+            openCreateImportModal(rId, true);
         }
 
         function onCiReceiptChange(sel) {
@@ -656,19 +670,17 @@ else
                 if (scaleStar) scaleStar.style.display = isReCreate ? 'none' : '';
             }
 
-            var supSel = document.getElementById('ciSupplierSelect');
-            if (supSel && supId) {
-                supSel.value = supId;
-                supSel.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-            document.getElementById('ciSupplierHint').innerText = 'Gợi ý từ IR: ' + supName;
+            var supIdInput = document.getElementById('ciSupplierIdInput');
+            if (supIdInput) supIdInput.value = supId;
+            var supDisplay = document.getElementById('ciSupplierDisplay');
+            if (supDisplay) supDisplay.value = supName;
+            document.getElementById('ciSupplierHint').innerText = 'Cố định theo IR (không thể chỉnh sửa)';
 
-            var matSel = document.getElementById('ciMaterialSelect');
-            if (matSel && matId) {
-                matSel.value = matId;
-                matSel.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-            document.getElementById('ciMaterialHint').innerText = 'Gợi ý từ phiếu tổng: ' + matName;
+            var matIdInput = document.getElementById('ciMaterialIdInput');
+            if (matIdInput) matIdInput.value = matId;
+            var matDisplay = document.getElementById('ciMaterialDisplay');
+            if (matDisplay) matDisplay.value = matName;
+            document.getElementById('ciMaterialHint').innerText = 'Cố định theo yêu cầu thu mua (không thể chỉnh sửa)';
 
             var qtyInput = document.getElementById('ciQuantityInput');
             if (qtyInput) qtyInput.value = qty;

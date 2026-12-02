@@ -44,29 +44,32 @@
                     <div class="pm-grid">
                         <div>
                             <label class="pm-label">Phiếu Yêu cầu nhập kho (IR) <span style="color: #e53e3e;">*</span></label>
-                            <select name="inboundRequestId" id="ciReceiptSelect" class="pm-input" required onchange="onCiReceiptChange(this)">
-                                @foreach (var ir in Model.PendingInboundRequests)
-                                {
-                                    <option value="@ir.InboundRequestId"
-                                            data-code="@ir.RequestCode"
-                                            data-po-code="@ir.ReceiptCode"
-                                            data-invoice-code="@ir.InvoiceCode"
-                                            data-supplier-id="@ir.SupplierId"
-                                            data-supplier-name="@ir.SupplierName"
-                                            data-material-id="@ir.MaterialId"
-                                            data-material-name="@ir.MaterialName"
-                                            data-qty="@ir.WeighedQuantity.ToString("0.##", CultureInfo.InvariantCulture)"
-                                            data-price="@ir.ActualPrice.ToString("0.##", CultureInfo.InvariantCulture)"
-                                            data-status="@ir.Status"
-                                            data-rejection="@(ir.RejectionReason ?? "")"
-                                            data-license-plate="@(ir.LicensePlate ?? "")"
-                                            data-driver-name="@(ir.DriverName ?? "")"
-                                            data-delivery-time="@(ir.DeliveryTime ?? "")"
-                                            data-scale="@ir.ScalePhotoPath">
-                                        @ir.RequestCode (PO: @ir.ReceiptCode) — @ir.WeighedQuantity.ToString("N0", viCulture) kg (@ir.InvoiceCode)
-                                    </option>
-                                }
-                            </select>
+                            <div id="ciReceiptSelectWrap">
+                                <select name="inboundRequestId" id="ciReceiptSelect" class="pm-input" required onchange="onCiReceiptChange(this)">
+                                    @foreach (var ir in Model.PendingInboundRequests)
+                                    {
+                                        <option value="@ir.InboundRequestId"
+                                                data-code="@ir.RequestCode"
+                                                data-po-code="@ir.ReceiptCode"
+                                                data-invoice-code="@ir.InvoiceCode"
+                                                data-supplier-id="@ir.SupplierId"
+                                                data-supplier-name="@ir.SupplierName"
+                                                data-material-id="@ir.MaterialId"
+                                                data-material-name="@ir.MaterialName"
+                                                data-qty="@ir.WeighedQuantity.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                data-price="@ir.ActualPrice.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                data-status="@ir.Status"
+                                                data-rejection="@(ir.RejectionReason ?? "")"
+                                                data-license-plate="@(ir.LicensePlate ?? "")"
+                                                data-driver-name="@(ir.DriverName ?? "")"
+                                                data-delivery-time="@(ir.DeliveryTime ?? "")"
+                                                data-scale="@ir.ScalePhotoPath">
+                                            @ir.RequestCode (PO: @ir.ReceiptCode) — @ir.WeighedQuantity.ToString("N0", viCulture) kg (@ir.InvoiceCode)
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+                            <input type="text" id="ciReceiptLockedDisplay" class="pm-input" readonly tabindex="-1" style="display: none; font-family: monospace; font-weight: 700; color: #1e3a8a;" />
                         </div>
 
                         <div>
@@ -75,25 +78,17 @@
                         </div>
 
                         <div>
-                            <label class="pm-label">Nhà cung cấp <span style="color: #e53e3e;">*</span></label>
-                            <select name="supplierId" id="ciSupplierSelect" class="pm-input" required>
-                                @foreach (var s in Model.Suppliers)
-                                {
-                                    <option value="@s.SupplierId">@s.Name</option>
-                                }
-                            </select>
-                            <span class="pm-hint" id="ciSupplierHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gợi ý từ IR</span>
+                            <label class="pm-label">Nhà cung cấp</label>
+                            <input type="hidden" name="supplierId" id="ciSupplierIdInput" />
+                            <input type="text" id="ciSupplierDisplay" class="pm-input" readonly tabindex="-1" />
+                            <span class="pm-hint" id="ciSupplierHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tự động lấy từ IR (chỉ đọc)</span>
                         </div>
 
                         <div>
-                            <label class="pm-label">Nguyên liệu nhập kho <span style="color: #e53e3e;">*</span></label>
-                            <select name="materialId" id="ciMaterialSelect" class="pm-input" required>
-                                @foreach (var m in Model.Materials)
-                                {
-                                    <option value="@m.MaterialId">@m.MaterialName (@m.Unit)</option>
-                                }
-                            </select>
-                            <span class="pm-hint" id="ciMaterialHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Gợi ý từ phiếu tổng</span>
+                            <label class="pm-label">Nguyên liệu nhập kho</label>
+                            <input type="hidden" name="materialId" id="ciMaterialIdInput" />
+                            <input type="text" id="ciMaterialDisplay" class="pm-input" readonly tabindex="-1" />
+                            <span class="pm-hint" id="ciMaterialHint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tự động lấy từ phiếu tổng (chỉ đọc)</span>
                         </div>
 
                         <div>

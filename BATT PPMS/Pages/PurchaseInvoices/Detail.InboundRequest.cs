@@ -76,6 +76,11 @@ namespace BATT_PPMS.Pages.PurchaseInvoices
                 ErrorMessage = $"Thời gian giao hàng / nhập kho ({deliveryTime.Value:HH:mm dd/MM/yyyy}) không được ở trong quá khứ (phải từ {currentMinute:HH:mm dd/MM/yyyy} trở đi).";
                 return RedirectToPage(new { id = receipt.InvoiceId });
             }
+            if (deliveryTime.Value > now.AddYears(1))
+            {
+                ErrorMessage = "Thời gian giao hàng / nhập kho không được vượt quá 1 năm kể từ hiện tại.";
+                return RedirectToPage(new { id = receipt.InvoiceId });
+            }
 
             var cleanPlate = licensePlate.Trim().ToUpperInvariant();
             var cleanDriver = driverName.Trim();

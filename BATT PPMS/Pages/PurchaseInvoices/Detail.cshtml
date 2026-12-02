@@ -493,16 +493,89 @@
             var dtInput = document.getElementById('irDeliveryTimeInput');
             if (dtInput) {
                 var now = new Date();
+                now.setSeconds(0, 0);
                 var minStr = formatLocalDateTimeForInput(now);
+                var maxDate = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
                 var defaultTime = new Date(now.getTime() + 5 * 60 * 1000);
                 dtInput.min = minStr;
-                if (!dtInput.value || dtInput.value < minStr) {
-                    dtInput.value = formatLocalDateTimeForInput(defaultTime);
-                }
+                dtInput.max = formatLocalDateTimeForInput(maxDate);
+                dtInput.value = formatLocalDateTimeForInput(defaultTime);
+                dtInput.setCustomValidity('');
+                dtInput.style.borderColor = '';
+            }
+            var dtErr = document.getElementById('irDeliveryTimeError');
+            if (dtErr) {
+                dtErr.style.display = 'none';
+                dtErr.innerText = '';
             }
             openPmModal('createInboundRequestModal');
             var plateInput = document.getElementById('irLicensePlateInput');
             if (plateInput) plateInput.focus();
+        }
+
+        function validateIrDeliveryTime(isSubmit) {
+            var dtInput = document.getElementById('irDeliveryTimeInput');
+            var dtErr = document.getElementById('irDeliveryTimeError');
+            if (!dtInput) return true;
+
+            var now = new Date();
+            now.setSeconds(0, 0);
+            var minStr = formatLocalDateTimeForInput(now);
+            var maxDate = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
+            dtInput.min = minStr;
+            dtInput.max = formatLocalDateTimeForInput(maxDate);
+
+            var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+            var nowDisplay = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' ' + pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear();
+
+            var rawVal = (dtInput.value || '').trim();
+            if (!rawVal) {
+                if (isSubmit) {
+                    var reqMsg = 'Vui lòng chọn thời gian giao hàng.';
+                    dtInput.setCustomValidity(reqMsg);
+                    dtInput.style.borderColor = '#dc2626';
+                    if (dtErr) { dtErr.innerText = reqMsg; dtErr.style.display = 'block'; }
+                    dtInput.focus();
+                    return false;
+                }
+                return true;
+            }
+
+            var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(rawVal);
+            var selected = match
+                ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), 0, 0)
+                : new Date(NaN);
+            if (isNaN(selected.getTime()) || selected.getTime() < now.getTime()) {
+                var msg = 'Thời gian giao hàng không được ở trong quá khứ (phải từ ' + nowDisplay + ' trở đi).';
+                dtInput.setCustomValidity(msg);
+                dtInput.style.borderColor = '#dc2626';
+                if (dtErr) {
+                    dtErr.innerText = msg;
+                    dtErr.style.display = 'block';
+                }
+                if (isSubmit) dtInput.focus();
+                return false;
+            }
+
+            if (selected.getTime() > maxDate.getTime()) {
+                var maxMsg = 'Thời gian giao hàng không được quá 1 năm kể từ thời điểm hiện tại.';
+                dtInput.setCustomValidity(maxMsg);
+                dtInput.style.borderColor = '#dc2626';
+                if (dtErr) {
+                    dtErr.innerText = maxMsg;
+                    dtErr.style.display = 'block';
+                }
+                if (isSubmit) dtInput.focus();
+                return false;
+            }
+
+            dtInput.setCustomValidity('');
+            dtInput.style.borderColor = '';
+            if (dtErr) {
+                dtErr.style.display = 'none';
+                dtErr.innerText = '';
+            }
+            return true;
         }
 
         function updateIrTotalPreview() {

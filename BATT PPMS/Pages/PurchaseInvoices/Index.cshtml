@@ -91,9 +91,9 @@
                 </div>
 
                 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px;">
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px; min-width: 175px;">
                         <label style="font-size: 11px; font-weight: 600; color: #64748b;">Trạng thái</label>
-                        <select name="StatusFilter" onchange="this.form.submit()" class="form-select" style="min-width: 140px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
+                        <select name="StatusFilter" onchange="this.form.submit()" class="form-select" style="min-width: 175px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
                             <option value="all" selected="@(string.IsNullOrEmpty(Model.StatusFilter) || Model.StatusFilter == "all")">Tất cả</option>
                             <option value="procuring" selected="@(Model.StatusFilter == "procuring")">Đang thu mua</option>
                             <option value="completed" selected="@(Model.StatusFilter == "completed")">Đã thu mua đủ</option>
@@ -102,9 +102,9 @@
                         </select>
                     </div>
 
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px; min-width: 190px;">
                         <label style="font-size: 11px; font-weight: 600; color: #64748b;">Nhân viên thu mua</label>
-                        <select name="StaffFilter" onchange="this.form.submit()" class="form-select" style="min-width: 150px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
+                        <select name="StaffFilter" onchange="this.form.submit()" class="form-select" style="min-width: 190px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
                             <option value="" selected="@(!Model.StaffFilter.HasValue)">Tất cả</option>
                             @foreach (var staff in Model.PurchasingStaffs)
                             {
@@ -113,9 +113,9 @@
                         </select>
                     </div>
 
-                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px; min-width: 140px;">
                         <label style="font-size: 11px; font-weight: 600; color: #64748b;">Ngày</label>
-                        <select name="DateFilter" onchange="this.form.submit()" class="form-select" style="min-width: 120px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
+                        <select name="DateFilter" onchange="this.form.submit()" class="form-select" style="min-width: 140px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; height: 40px; color: #1e293b; background-color: #ffffff;">
                             <option value="all" selected="@(string.IsNullOrEmpty(Model.DateFilter) || Model.DateFilter == "all")">Tất cả</option>
                             <option value="today" selected="@(Model.DateFilter == "today")">Hôm nay</option>
                             <option value="week" selected="@(Model.DateFilter == "week")">Tuần này</option>

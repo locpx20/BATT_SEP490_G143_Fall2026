@@ -75,7 +75,7 @@
 {
     <div class="pm-overlay" id="createInboundRequestModal" onclick="if (event.target === this) closePmModal('createInboundRequestModal')">
         <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
-            <form method="post" asp-page-handler="CreateInboundRequest" asp-route-id="@Model.InvoiceId">
+            <form method="post" id="createInboundRequestForm" asp-page-handler="CreateInboundRequest" asp-route-id="@Model.InvoiceId" onsubmit="return validateIrDeliveryTime(true)">
                 <input type="hidden" name="receiptId" id="irReceiptIdInput" />
                 <div class="pm-head">
                     <h5 class="pm-title">Tạo yêu cầu nhập kho (IR) từ PO <span id="irModalCodeText" style="font-family: monospace;"></span></h5>
@@ -115,8 +115,9 @@
                         </div>
                         <div>
                             <label class="pm-label">Thời gian giao hàng / nhập kho <span style="color: #e53e3e;">*</span></label>
-                            <input type="datetime-local" name="deliveryTime" id="irDeliveryTimeInput" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" required class="pm-input" />
+                            <input type="datetime-local" name="deliveryTime" id="irDeliveryTimeInput" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" max="@DateTime.Now.AddYears(1).ToString("yyyy-MM-ddTHH:mm")" required class="pm-input" onchange="validateIrDeliveryTime(false)" oninput="validateIrDeliveryTime(false)" onblur="validateIrDeliveryTime(false)" />
                             <span class="pm-hint">Không được chọn thời gian trong quá khứ</span>
+                            <div id="irDeliveryTimeError" style="display: none; margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 11.5px; font-weight: 500;"></div>
                         </div>
                         <div>
                             <label class="pm-label">Ghi chú đợt giao (nếu có)</label>

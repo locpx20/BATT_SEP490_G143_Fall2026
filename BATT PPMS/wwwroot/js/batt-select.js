@@ -92,8 +92,13 @@
             const above = rect.top - (bounds?.top ?? 0) - 16;
             const placeAbove = below < 220 && above > below;
             menu.style.maxHeight = `${Math.max(44, Math.min(320, placeAbove ? above : below))}px`;
-            const width = Math.min(rect.width, innerWidth - 24);
-            menu.style.width = `${width}px`;
+            const maxViewportW = Math.max(120, innerWidth - 24);
+            const minW = Math.min(rect.width, maxViewportW);
+            const maxW = Math.min(rect.width >= 260 ? rect.width : Math.max(rect.width, 260), maxViewportW);
+            menu.style.minWidth = `${minW}px`;
+            menu.style.maxWidth = `${maxW}px`;
+            menu.style.width = 'max-content';
+            const width = Math.min(menu.offsetWidth || minW, maxViewportW);
             menu.style.left = `${Math.max(12, Math.min(rect.left, innerWidth - width - 12))}px`;
             menu.style.top = `${placeAbove ? rect.top - menu.offsetHeight - 8 : rect.bottom + 8}px`;
         }

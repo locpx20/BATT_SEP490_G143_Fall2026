@@ -113,9 +113,8 @@ namespace BATT_PPMS.Pages.Inventory
                 return Back();
             }
 
-            var targetMaterialId = (materialId.HasValue && materialId.Value > 0)
-                ? materialId.Value
-                : inboundReq.Invoice?.PurchaseInvoiceDetails.FirstOrDefault()?.MaterialId;
+            // Khóa cố định Nguyên liệu và Nhà cung cấp theo đúng IR & Yêu cầu thu mua gốc (không cho phép chỉnh sửa từ client)
+            var targetMaterialId = inboundReq.Invoice?.PurchaseInvoiceDetails.FirstOrDefault()?.MaterialId;
             RawMaterial? material = null;
             if (targetMaterialId.HasValue)
             {
@@ -128,7 +127,7 @@ namespace BATT_PPMS.Pages.Inventory
                 return Back();
             }
 
-            var targetSupplierId = (supplierId.HasValue && supplierId.Value > 0) ? supplierId.Value : inboundReq.SupplierId;
+            var targetSupplierId = inboundReq.SupplierId;
 
             decimal finalQuantity = inboundReq.DeliveryQuantity;
             if (!string.IsNullOrWhiteSpace(importedQuantity))

@@ -97,29 +97,25 @@ else
         }
 
         <!-- Thanh chuyển đổi 2 trang trong Kho nguyên liệu thô -->
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
-            <a href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "requests", PageSize = Model.PageSize })"
-               style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600; text-decoration: none; transition: all 0.15s; @(Model.ViewMode != "imports" ? "background: #1a4332; color: #ffffff; box-shadow: 0 2px 6px rgba(26, 67, 50, 0.2);" : "background: #ffffff; color: #475569; border: 1px solid #cbd5e1;")">
-                <i class="bi bi-inbox-fill"></i>
-                <span>Yêu cầu nhập kho (IR)</span>
-                <span style="padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; @(Model.ViewMode != "imports" ? "background: rgba(255,255,255,0.2); color: #ffffff;" : "background: #f1f5f9; color: #334155;")">
-                    @Model.TotalRequestsCount
-                </span>
-            </a>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <a href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "requests", PageSize = Model.PageSize })"
+                   style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600; text-decoration: none; transition: all 0.15s; @(Model.ViewMode != "imports" ? "background: #1a4332; color: #ffffff; box-shadow: 0 2px 6px rgba(26, 67, 50, 0.2);" : "background: #ffffff; color: #475569; border: 1px solid #cbd5e1;")">
+                    <i class="bi bi-inbox-fill"></i>
+                    <span>Yêu cầu nhập kho (IR)</span>
+                    <span style="padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; @(Model.ViewMode != "imports" ? "background: rgba(255,255,255,0.2); color: #ffffff;" : "background: #f1f5f9; color: #334155;")">
+                        @Model.TotalRequestsCount
+                    </span>
+                </a>
 
-            <a href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", PageSize = Model.PageSize })"
-               style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600; text-decoration: none; transition: all 0.15s; @(Model.ViewMode == "imports" ? "background: #1a4332; color: #ffffff; box-shadow: 0 2px 6px rgba(26, 67, 50, 0.2);" : "background: #ffffff; color: #475569; border: 1px solid #cbd5e1;")">
-                <i class="bi bi-file-earmark-check-fill"></i>
-                <span>Phiếu nhập kho nguyên liệu (PNK)</span>
-                <span style="padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; @(Model.ViewMode == "imports" ? "background: rgba(255,255,255,0.2); color: #ffffff;" : "background: #f1f5f9; color: #334155;")">
-                    @Model.TotalImportsCount
-                </span>
-            </a>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
-            <div>
-                <h1 class="wh-title">Yêu cầu nhập kho (Inbound Request) &amp; Phiếu nhập kho nguyên liệu</h1>
+                <a href="@Url.Page("/Inventory/Index", new { Tab = "raw", ViewMode = "imports", PageSize = Model.PageSize })"
+                   style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600; text-decoration: none; transition: all 0.15s; @(Model.ViewMode == "imports" ? "background: #1a4332; color: #ffffff; box-shadow: 0 2px 6px rgba(26, 67, 50, 0.2);" : "background: #ffffff; color: #475569; border: 1px solid #cbd5e1;")">
+                    <i class="bi bi-file-earmark-check-fill"></i>
+                    <span>Phiếu nhập kho nguyên liệu (PNK)</span>
+                    <span style="padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; @(Model.ViewMode == "imports" ? "background: rgba(255,255,255,0.2); color: #ffffff;" : "background: #f1f5f9; color: #334155;")">
+                        @Model.TotalImportsCount
+                    </span>
+                </a>
             </div>
             @if (Model.CanWarehouseConfirm && Model.PendingInboundRequests.Any())
             {
@@ -368,15 +364,6 @@ else
         {
             <!-- TRANG 2: Danh sách Phiếu nhập kho nguyên liệu (PNK-26xxx) -->
             <div class="wh-card">
-                <div class="wh-card-header">
-                    <div>
-                        <h2 class="wh-card-title">Phiếu nhập kho nguyên liệu (PNK-26xxx)</h2>
-                        <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
-                            Danh sách phiếu nhập kho được Thủ kho lập sau khi đối chiếu IR — gửi Manager phê duyệt để cộng tồn kho và báo kết quả về cho Nhân viên thu mua.
-                        </div>
-                    </div>
-                </div>
-
                 <form method="get" id="whImportFilterForm">
                     <input type="hidden" name="Tab" value="raw" />
                     <input type="hidden" name="ViewMode" value="imports" />
@@ -791,6 +778,10 @@ else
                 var goToImportBtn = document.getElementById('rdGoToImportBtn');
                 var printImportBtn = document.getElementById('rdPrintImportBtn');
                 var isFromPnk = (d.fromPnk === 'true');
+                var titlePrefix = document.getElementById('rdTitlePrefix');
+                if (titlePrefix) {
+                    titlePrefix.innerText = isFromPnk ? 'Chi tiết Phiếu nhập kho' : 'Đối chiếu yêu cầu nhập kho';
+                }
                 if (d.importCode && d.importCode !== 'Chưa lập') {
                     var pnkUrl = '/Inventory/Index?Tab=raw&ViewMode=imports&SearchTerm=' + encodeURIComponent(d.importCode);
                     var printUrl = d.importId
@@ -840,7 +831,7 @@ else
                 var whBtn = document.getElementById('rdWarehouseConfirmBtn');
                 if (whBtn) {
                     document.getElementById('rdReceiptId').value = d.id;
-                    var canCreatePnk = (d.rawStatus === 'Pending' || d.rawStatus === 'WaitWarehouse' || d.rawStatus === 'ImportRejected');
+                    var canCreatePnk = !isFromPnk && (d.rawStatus === 'Pending' || d.rawStatus === 'WaitWarehouse' || d.rawStatus === 'ImportRejected');
                     whBtn.style.display = canCreatePnk ? 'inline-block' : 'none';
                     whBtn.innerText = d.rawStatus === 'ImportRejected'
                         ? 'Lập lại Phiếu nhập kho (PNK)'

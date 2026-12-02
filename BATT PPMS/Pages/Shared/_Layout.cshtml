@@ -42,6 +42,7 @@
     @if (!string.IsNullOrWhiteSpace(Context.Session.GetString("RoleName")))
     {
         <link rel="stylesheet" href="~/css/role-consistency.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/notification-bell.css" asp-append-version="true" />
     }
 </head>
 <body data-role="@Context.Session.GetString("RoleName")" class="@(!string.IsNullOrWhiteSpace(Context.Session.GetString("RoleName")) ? "batt-role-workspace" : "") @(Context.Session.GetString("RoleName") == "Staff" ? "staff-workspace" : BATT_PPMS.Helpers.RoleViews.IsWorkspaceRole(Context.Session.GetString("RoleName")) ? "owner-workspace" : "") @(Context.Session.GetString("RoleName") == "Manager" ? "manager-workspace" : "") @(Context.Session.GetString("RoleName") is "QC Staff" or "Warehouse Staff" ? "operations-workspace" : "") @ViewData["PageClass"]">
@@ -186,11 +187,17 @@
 
     <!-- Page Content -->
     <main class="page-content">
-        @if (isAdmin || isWorkspace || isStaff)
+        @if (!string.IsNullOrWhiteSpace(roleName))
         {
-            <button type="button" class="admin-mobile-menu" onclick="openSidebar()" aria-label="Mở menu điều hướng">
-                <i class="bi bi-list" aria-hidden="true"></i>
-            </button>
+            <div class="batt-notif-bar no-print">
+                @if (isAdmin || isWorkspace || isStaff)
+                {
+                    <button type="button" class="admin-mobile-menu" onclick="openSidebar()" aria-label="Mở menu điều hướng">
+                        <i class="bi bi-list" aria-hidden="true"></i>
+                    </button>
+                }
+                @await Component.InvokeAsync("NotificationBell")
+            </div>
         }
         @RenderBody()
     </main>
@@ -265,6 +272,7 @@
 @if (!string.IsNullOrWhiteSpace(roleName))
 {
     <script src="~/js/batt-select.js" asp-append-version="true"></script>
+    <script src="~/js/notification-bell.js" asp-append-version="true"></script>
 }
 @await RenderSectionAsync("Scripts", required: false)
 <script src="~/js/grouped-number-input.js" asp-append-version="true"></script>

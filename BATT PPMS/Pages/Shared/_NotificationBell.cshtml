@@ -1,0 +1,62 @@
+@model BATT_PPMS.ViewComponents.NotificationBellModel
+<div class="batt-notif-wrap" id="battNotifWrap">
+    @Html.AntiForgeryToken()
+    <button type="button"
+            class="batt-notif-btn"
+            id="battNotifTrigger"
+            aria-label="Thông báo"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="battNotifPanel"
+            title="Thông báo">
+        <i class="bi @(Model.UnreadCount > 0 ? "bi-bell-fill" : "bi-bell")" id="battNotifIcon" aria-hidden="true"></i>
+        <span class="batt-notif-badge @(Model.UnreadCount > 0 ? "" : "is-hidden")" id="battNotifBadge">
+            @(Model.UnreadCount > 99 ? "99+" : Model.UnreadCount.ToString())
+        </span>
+    </button>
+
+    <div class="batt-notif-panel" id="battNotifPanel" hidden role="region" aria-label="Danh sách thông báo">
+        <div class="batt-notif-header">
+            <div class="batt-notif-header-title">
+                <span>Thông báo</span>
+                <span class="batt-notif-count-pill @(Model.UnreadCount > 0 ? "" : "is-hidden")" id="battNotifCountPill">@Model.UnreadCount mới</span>
+            </div>
+            <button type="button"
+                    class="batt-notif-mark-all @(Model.UnreadCount > 0 ? "" : "is-hidden")"
+                    id="battNotifMarkAllBtn"
+                    aria-label="Đánh dấu tất cả đã đọc">
+                Đọc tất cả
+            </button>
+        </div>
+
+        <div class="batt-notif-list" id="battNotifList">
+            @if (!Model.Items.Any())
+            {
+                <div class="batt-notif-empty">
+                    <i class="bi bi-bell-slash" aria-hidden="true"></i>
+                    <div>Không có thông báo mới.</div>
+                </div>
+            }
+            else
+            {
+                foreach (var n in Model.Items)
+                {
+                    var safeUrl = !string.IsNullOrWhiteSpace(n.Url) && n.Url.StartsWith("/") ? n.Url : "";
+                    <a class="batt-notif-item @(n.IsRead ? "" : "is-unread")"
+                       href="@(string.IsNullOrEmpty(safeUrl) ? "javascript:void(0)" : safeUrl)"
+                       data-notif-id="@n.NotificationId"
+                       data-notif-url="@safeUrl"
+                       data-notif-read="@(n.IsRead ? "true" : "false")">
+                        <span class="batt-notif-dot" aria-hidden="true"></span>
+                        <div class="batt-notif-body">
+                            <div class="batt-notif-title">@n.Title</div>
+                            <div class="batt-notif-msg">@n.Message</div>
+                            <div class="batt-notif-time">@n.CreatedAt.ToString("HH:mm dd/MM/yyyy")</div>
+                        </div>
+                    </a>
+                }
+            }
+        </div>
+    </div>
+</div>
+

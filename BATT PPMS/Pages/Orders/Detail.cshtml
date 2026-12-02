@@ -83,52 +83,144 @@
     <div class="card" style="margin-bottom:20px;">
         <div class="card-header"><h3 class="card-title">Quyết định của Owner</h3></div>
         <div class="card-body">
-            <div class="form-grid">
-                <form method="post" asp-page-handler="Approve" asp-route-id="@o.OrderId" id="approveForm" style="grid-column:1/-1;">
-                    <h4 style="margin:0 0 12px;">Đồng ý – cập nhật người mua và giá bán</h4>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label class="form-label" for="sel-customer">Người mua <span class="required-star">*</span></label>
-                            <select class="form-control" name="customerId" id="sel-customer" required>
-                                <option value="">-- Chọn khách hàng --</option>
-                                @foreach (var c in Model.Customers)
-                                {
-                                    <option value="@c.CustomerId">@c.CustomerName@(string.IsNullOrWhiteSpace(c.Phone) ? "" : " · " + c.Phone)</option>
-                                }
-                            </select>
-                            <span class="form-hint">Chưa có khách hàng? <a href="/Suppliers/Index?tab=customers">Thêm khách hàng</a> rồi quay lại.</span>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label" for="inp-price">Giá bán (₫/kg) <span class="required-star">*</span></label>
-                            <input class="form-control" type="number" name="unitPrice" id="inp-price" min="0.01" step="0.01" required />
-                            <span class="form-hint">Số lượng: @o.Quantity.ToString("N0") kg (@SalesFlow.Bags(o.Quantity) bao).</span>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Tổng tiền (tự động tính)</label>
-                            <div class="info-box" style="font-size:16px;font-weight:700;" id="total-preview">0 ₫</div>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-success" id="btn-approve-order"><i class="bi bi-check-lg"></i> Duyệt và gửi Manager</button>
-                </form>
-                <form method="post" asp-page-handler="Reject" asp-route-id="@o.OrderId" id="rejectForm" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:16px;">
-                    <h4 style="margin:0 0 12px;">Không đồng ý – ghi lý do</h4>
+            <form method="post" asp-page-handler="Approve" asp-route-id="@o.OrderId" id="approveForm">
+                <h4 style="margin:0 0 12px;">Cập nhật người mua và giá bán</h4>
+                <div class="form-grid">
                     <div class="form-group">
-                        <label class="form-label" for="inp-reason">Lý do từ chối <span class="required-star">*</span></label>
-                        <textarea class="form-control" name="reason" id="inp-reason" rows="2" maxlength="1000" required></textarea>
+                        <label class="form-label" for="sel-customer">Người mua <span class="required-star">*</span></label>
+                        <select class="form-control" name="customerId" id="sel-customer" required>
+                            <option value="">-- Chọn khách hàng --</option>
+                            @foreach (var c in Model.Customers)
+                            {
+                                <option value="@c.CustomerId">@c.CustomerName@(string.IsNullOrWhiteSpace(c.Phone) ? "" : " · " + c.Phone)</option>
+                            }
+                        </select>
+                        <span class="form-hint">Chưa có khách hàng? <a href="/Suppliers/Index?tab=customers">Thêm khách hàng</a> rồi quay lại.</span>
                     </div>
-                    <button type="submit" class="btn btn-danger" id="btn-reject-order"><i class="bi bi-x-lg"></i> Từ chối yêu cầu</button>
-                </form>
-            </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inp-price-display">Giá bán (₫/kg) <span class="required-star">*</span></label>
+                        <input class="form-control" type="text" inputmode="numeric" id="inp-price-display" autocomplete="off" placeholder="Vd: 3.500" required />
+                        <input type="hidden" name="unitPrice" id="inp-price" />
+                        <span class="form-hint">Số lượng: @o.Quantity.ToString("N0") kg (@SalesFlow.Bags(o.Quantity) bao) · Tối đa 25 chữ số.</span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Tổng tiền (tự động tính)</label>
+                        <div class="info-box" style="font-size:16px;font-weight:700;" id="total-preview">0 ₫</div>
+                    </div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;">
+                    <button type="submit" class="btn btn-success" id="btn-approve-order"><i class="bi bi-check-lg"></i> Duyệt và gửi Manager</button>
+                    <button type="button" class="btn btn-danger" id="btn-open-reject-modal"><i class="bi bi-x-lg"></i> Từ chối yêu cầu</button>
+                </div>
+            </form>
         </div>
     </div>
+
+    <!-- Pop-up ghi lý do từ chối -->
+    <div id="rejectOrderModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(18,51,41,0.5);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;" role="dialog" aria-modal="true" aria-labelledby="rejectOrderModalTitle">
+        <div style="background:#fffefa;border:1px solid #e1e5da;border-radius:16px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(18,51,41,0.22);overflow:hidden;">
+            <form method="post" asp-page-handler="Reject" asp-route-id="@o.OrderId" id="rejectForm">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #e1e5da;">
+                    <h4 id="rejectOrderModalTitle" style="margin:0;font-size:16px;font-weight:700;color:#94473e;"><i class="bi bi-x-circle"></i> Từ chối yêu cầu @o.OrderCode</h4>
+                    <button type="button" id="btn-close-reject-modal" aria-label="Đóng" style="background:transparent;border:none;font-size:22px;line-height:1;color:#7a887f;cursor:pointer;">&times;</button>
+                </div>
+                <div style="padding:20px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="inp-reason">Lý do từ chối <span class="required-star">*</span></label>
+                        <textarea class="form-control" name="reason" id="inp-reason" rows="4" maxlength="1000" required placeholder="Nhập lý do từ chối yêu cầu bán hàng..."></textarea>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid #e1e5da;background:#f8faf7;">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-reject-modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger" id="btn-reject-order"><i class="bi bi-x-lg"></i> Xác nhận từ chối</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
         (function () {
-            var price = document.getElementById('inp-price');
+            var priceDisplay = document.getElementById('inp-price-display');
+            var priceHidden = document.getElementById('inp-price');
             var total = document.getElementById('total-preview');
-            var kg = @o.Quantity;
-            price.addEventListener('input', function () {
-                var p = parseFloat(price.value);
-                total.textContent = isNaN(p) ? '0 ₫' : (kg * p).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' ₫';
+            var approveForm = document.getElementById('approveForm');
+            var kg = @((long)o.Quantity);
+
+            function formatGrouped(digits) {
+                return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            }
+
+            if (priceDisplay && priceHidden) {
+                priceDisplay.addEventListener('input', function () {
+                    var start = priceDisplay.selectionStart || 0;
+                    var digitsBefore = priceDisplay.value.slice(0, start).replace(/\D/g, '').length;
+                    var digits = priceDisplay.value.replace(/\D/g, '').slice(0, 25);
+                    var formatted = formatGrouped(digits);
+
+                    priceDisplay.value = formatted;
+                    priceHidden.value = digits;
+                    priceDisplay.setCustomValidity('');
+
+                    var newPos = 0;
+                    var seen = 0;
+                    while (newPos < formatted.length && seen < digitsBefore) {
+                        if (/\d/.test(formatted.charAt(newPos))) seen++;
+                        newPos++;
+                    }
+                    priceDisplay.setSelectionRange(newPos, newPos);
+
+                    if (!digits || digits === '0') {
+                        total.textContent = '0 ₫';
+                    } else if (typeof BigInt !== 'undefined') {
+                        var sum = BigInt(digits) * BigInt(kg);
+                        total.textContent = formatGrouped(sum.toString()) + ' ₫';
+                    } else {
+                        var p = parseFloat(digits);
+                        total.textContent = isNaN(p) ? '0 ₫' : (kg * p).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' ₫';
+                    }
+                });
+            }
+
+            if (approveForm && priceDisplay && priceHidden) {
+                approveForm.addEventListener('submit', function (e) {
+                    var digits = priceHidden.value || '';
+                    if (!digits || /^0+$/.test(digits)) {
+                        e.preventDefault();
+                        priceDisplay.setCustomValidity('Vui lòng nhập giá bán lớn hơn 0 (tối đa 25 chữ số).');
+                        priceDisplay.reportValidity();
+                    }
+                });
+            }
+
+            var rejectModal = document.getElementById('rejectOrderModal');
+            var openRejectBtn = document.getElementById('btn-open-reject-modal');
+            var closeRejectBtn = document.getElementById('btn-close-reject-modal');
+            var cancelRejectBtn = document.getElementById('btn-cancel-reject-modal');
+            var reasonInput = document.getElementById('inp-reason');
+
+            function openRejectModal() {
+                if (!rejectModal) return;
+                rejectModal.style.display = 'flex';
+                if (reasonInput) reasonInput.focus();
+            }
+
+            function closeRejectModal() {
+                if (!rejectModal) return;
+                rejectModal.style.display = 'none';
+            }
+
+            if (openRejectBtn) openRejectBtn.addEventListener('click', openRejectModal);
+            if (closeRejectBtn) closeRejectBtn.addEventListener('click', closeRejectModal);
+            if (cancelRejectBtn) cancelRejectBtn.addEventListener('click', closeRejectModal);
+            if (rejectModal) {
+                rejectModal.addEventListener('click', function (e) {
+                    if (e.target === rejectModal) closeRejectModal();
+                });
+            }
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && rejectModal && rejectModal.style.display === 'flex') {
+                    closeRejectModal();
+                }
             });
         })();
     </script>

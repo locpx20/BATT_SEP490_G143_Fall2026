@@ -1213,6 +1213,18 @@
         <script src="~/js/qc-request.js" asp-append-version="true"></script>
     }
     <script>
+        document.querySelectorAll('[data-add-lot-remaining-ms]').forEach(button => {
+            if (!button.dataset.addLotRemainingMs) return;
+            const duration = Number(button.dataset.addLotRemainingMs);
+            if (!Number.isFinite(duration)) return;
+            const deadline = performance.now() + duration;
+            const expire = () => {
+                const remaining = deadline - performance.now();
+                if (remaining <= 0) { button.hidden = true; button.disabled = true; }
+                else window.setTimeout(expire, Math.min(remaining, 2147483647));
+            };
+            expire();
+        });
         document.querySelectorAll('[data-workflow-request-qc]').forEach(button => {
             button.addEventListener('click', () => {
                 const dialog = document.getElementById('workflow-request-qc');

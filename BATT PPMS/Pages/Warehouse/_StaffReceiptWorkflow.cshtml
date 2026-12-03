@@ -19,6 +19,7 @@
     var page = new PageWindow(groups.Count, PageWindow.ReadRequestedPage(Context.Request.Query, Model.PageNumber));
     var rows = groups.Skip(page.Offset).Take(page.PageSize).SelectMany(group => group).ToList();
     var groupSizes = rows.GroupBy(row => (row.Date, row.Shift)).ToDictionary(group => group.Key, group => group.Count());
+    var scheduleNow = ProductionFlow.Now;
     (DateOnly Date, string? Shift)? previousShift = null;
 }
 <section class="closeout-register warehouse-plans">
@@ -87,8 +88,10 @@
                     <td class="staff-lots-reason-cell">@(q?.Receipt?.Status == "Rejected" && !string.IsNullOrWhiteSpace(q.Receipt.RejectionReason) ? q.Receipt.RejectionReason : "—")</td>
                     @if (firstInShift) {
                         <td rowspan="@groupSizes[shiftKey]" class="staff-lots-create-cell">
-                            @if (createOption != null && (row.Date >= Model.Today || (q == null && createOption.NextSequence == 1))) {
-                                <button type="button" class="closeout-button secondary" data-workflow-request-qc data-assignment="@createOption.AssignmentId" data-date-label="@row.Date.ToString("dd/MM/yyyy")" data-shift-label="@row.Shift">@(q == null && createOption.NextSequence == 1 ? "Gửi yêu cầu QC" : "Tạo thêm lô")</button>
+                            @{ var firstLot = q == null && createOption?.NextSequence == 1;
+                               var shiftEnd = ProductionFlow.ShiftEnd(row.Date, row.Shift); }
+                            @if (createOption != null && (firstLot || (shiftEnd.HasValue && scheduleNow < shiftEnd.Value))) {
+                                <button type="button" class="closeout-button secondary" data-workflow-request-qc data-assignment="@createOption.AssignmentId" data-date-label="@row.Date.ToString("dd/MM/yyyy")" data-shift-label="@row.Shift" data-add-lot-remaining-ms="@(firstLot ? null : ((long)(shiftEnd!.Value - scheduleNow).TotalMilliseconds).ToString(CultureInfo.InvariantCulture))">@(firstLot ? "Gửi yêu cầu QC" : "Tạo thêm lô")</button>
                             }
                         </td>
                     }

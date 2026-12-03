@@ -14,6 +14,12 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
 {
     public const string ShiftIncidentNotePrefix = "Lý do phát sinh trong ca:";
     public static DateTime Now => DateTime.UtcNow.AddHours(7);
+    public static DateTime? ShiftEnd(DateOnly date, string? shift) => LotCode.ShiftNumber(shift) switch {
+        1 => date.ToDateTime(new TimeOnly(14, 0)),
+        2 => date.ToDateTime(new TimeOnly(22, 0)),
+        3 => date.AddDays(1).ToDateTime(new TimeOnly(6, 0)),
+        _ => null
+    };
     public static string Label(string? status) => status switch {
         "Pending" => "Chờ tiếp nhận", "In Progress" => "Đang kiểm tra", "Completed" => "Đã trả kết quả",
         "Pass" => "Đạt", "Fail" => "Không đạt", "Rejected" => "Bị từ chối", "Issued" => "Đã cấp nguyên liệu",
@@ -159,11 +165,11 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
             Need(bags is >= 1 and <= FinishedGoodsQuantity.MaxBags, "Số bao thành phẩm phải là số nguyên dương trong giới hạn cho phép.");
             var codes = await db.FinishedGoodBatches.Where(b => b.BagNumber.StartsWith(prefix))
                 .Select(b => b.BagNumber).ToListAsync();
-            if (a.AssignmentDate < DateOnly.FromDateTime(Now)) {
-                var hasRequest = await db.ProductionQualityRequests.AnyAsync(q =>
-                    q.Assignment.AssignmentDate == a.AssignmentDate && q.Assignment.Shift == a.Shift);
-                Need(codes.Count == 0 && !hasRequest, "Không thể tạo thêm lô cho ca của ngày trước.");
-            }
+            var hasRequest = codes.Count == 0 && await db.ProductionQualityRequests.AnyAsync(q =>
+                q.Assignment.AssignmentDate == a.AssignmentDate && q.Assignment.Shift == a.Shift);
+            if (codes.Count > 0 || hasRequest)
+                Need(ShiftEnd(a.AssignmentDate, a.Shift) is DateTime end && Now < end,
+                    "Ca làm việc đã kết thúc, không thể tạo thêm lô.");
             var sequence = codes.Select(code => LotCode.Sequence(code) ?? 0).DefaultIfEmpty(0).Max() + 1;
             var reason = Text(hasShiftIncident ? exceptionReason : null, 1000, "lý do phát sinh trong ca", hasShiftIncident);
             incidentNote = reason == null ? null : $"{ShiftIncidentNotePrefix} {reason.ReplaceLineEndings(" ")}";

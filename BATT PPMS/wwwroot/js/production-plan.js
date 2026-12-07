@@ -87,42 +87,35 @@
         note.hidden = note.disabled = !scheduled;
     }
 
-    function setScheduledShifts(scheduled, expired) {
+    function setScheduledShifts(scheduled) {
         const canEdit = date.value === form.dataset.today;
         const occupiedNames = new Set(scheduled.map(name => name.toLowerCase()));
-        const expiredNames = new Set(expired.map(name => name.toLowerCase()));
         let hasAvailableShift = false;
         for (const shift of shifts) {
-            const name = shift.dataset.planShift.toLowerCase();
-            const occupied = occupiedNames.has(name);
-            const isExpired = expiredNames.has(name) && !occupied;
-            hasAvailableShift ||= !occupied && !isExpired;
+            const occupied = occupiedNames.has(shift.dataset.planShift.toLowerCase());
+            hasAvailableShift ||= !occupied;
             const mode = shift.querySelector('[data-plan-mode]');
-            shift.querySelector('[data-plan-choice]').hidden = occupied || isExpired;
-            shift.querySelector('[data-plan-existing]').hidden = !occupied && !isExpired;
-            shift.querySelector('[data-plan-edit]').hidden = !canEdit || !occupied;
-            shift.querySelector('[data-plan-readonly]').hidden = canEdit || !occupied;
-            shift.querySelector('[data-plan-expired]').hidden = !isExpired;
-            mode.disabled = occupied || isExpired;
-            if (occupied || isExpired) mode.value = '';
+            shift.querySelector('[data-plan-choice]').hidden = occupied;
+            shift.querySelector('[data-plan-existing]').hidden = !occupied;
+            shift.querySelector('[data-plan-edit]').hidden = !canEdit;
+            shift.querySelector('[data-plan-readonly]').hidden = canEdit;
+            mode.disabled = occupied;
+            if (occupied) mode.value = '';
             updateShift(shift);
         }
         save.disabled = !hasAvailableShift;
     }
 
     let lookup;
-    async function loadScheduledShifts(keepCurrentState = false) {
+    async function loadScheduledShifts() {
         lookup?.abort();
         lookupError.hidden = true;
-        if (!keepCurrentState) {
-            save.disabled = true;
-            for (const shift of shifts) {
-                shift.querySelector('[data-plan-choice]').hidden = true;
-                shift.querySelector('[data-plan-existing]').hidden = true;
-                shift.querySelector('[data-plan-expired]').hidden = true;
-                shift.querySelector('[data-plan-mode]').disabled = true;
-                updateShift(shift);
-            }
+        save.disabled = true;
+        for (const shift of shifts) {
+            shift.querySelector('[data-plan-choice]').hidden = true;
+            shift.querySelector('[data-plan-existing]').hidden = true;
+            shift.querySelector('[data-plan-mode]').disabled = true;
+            updateShift(shift);
         }
         if (!date.value || !date.validity.valid) return;
 
@@ -133,9 +126,9 @@
         try {
             const response = await fetch(url, { cache: 'no-store', signal: request.signal });
             if (!response.ok || response.redirected) throw new Error();
-            const availability = await response.json();
-            if (!Array.isArray(availability.scheduled) || !Array.isArray(availability.expired)) throw new Error();
-            if (!request.signal.aborted) setScheduledShifts(availability.scheduled, availability.expired);
+            const scheduled = await response.json();
+            if (!Array.isArray(scheduled)) throw new Error();
+            if (!request.signal.aborted) setScheduledShifts(scheduled);
         } catch {
             if (!request.signal.aborted) lookupError.hidden = false;
         }
@@ -165,12 +158,7 @@
             calculate();
         }
     });
-    if (form.dataset.scheduledUrl) {
-        date.addEventListener('change', loadScheduledShifts);
-        window.setInterval(() => {
-            if (form.closest('dialog')?.open) loadScheduledShifts(true);
-        }, 15000);
-    }
+    if (form.dataset.scheduledUrl) date.addEventListener('change', loadScheduledShifts);
     shifts.forEach(updateShift);
 
     const pickers = [...form.querySelectorAll('[data-staff-picker]')];
@@ -287,7 +275,6 @@
         function openDialog() {
             dialog.showModal();
             loadPlanContext();
-            loadScheduledShifts();
             (dialog.querySelector('[data-plan-error]') ?? date).focus();
         }
         trigger.addEventListener('click', openDialog);

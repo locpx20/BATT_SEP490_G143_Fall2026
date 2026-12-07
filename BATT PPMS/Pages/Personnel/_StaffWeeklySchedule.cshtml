@@ -45,9 +45,14 @@
     <div class="staff-schedule-card staff-schedule-toolbar">
         <div>
                 <nav class="staff-schedule-views" aria-label="Chế độ xem lịch">
-                    <a class="staff-schedule-view @(Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="day" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(Model.IsDaySchedule ? "page" : null)">Theo ngày</a>
-                    <a class="staff-schedule-view @(!Model.IsDaySchedule ? "is-active" : null)" asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(selectedDay)" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(!Model.IsDaySchedule ? "page" : null)">Theo tuần</a>
+                    <a class="staff-schedule-view @(Model.IsDaySchedule ? "is-active" : null)" data-general-schedule-view asp-page="./Index" asp-route-ScheduleView="day" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(Model.IsDaySchedule ? "page" : null)">Theo ngày</a>
+                    <a class="staff-schedule-view @(!Model.IsDaySchedule ? "is-active" : null)" data-general-schedule-view asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(selectedDay)" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(!Model.IsDaySchedule ? "page" : null)">Theo tuần</a>
                 </nav>
+            @if (Model.IsStaffView) {
+                <button type="button" class="staff-schedule-personal-toggle" data-personal-schedule-toggle aria-pressed="false" aria-controls="personal-schedule">
+                    <i class="bi bi-person-check" aria-hidden="true"></i> Lịch của tôi
+                </button>
+            }
             @if (Model.IsDaySchedule) {
             <form method="get" asp-page="./Index" class="staff-schedule-picker">
                 <input type="hidden" name="ScheduleView" value="day" />
@@ -113,7 +118,7 @@
         </div>
     </div>
 
-    <section class="staff-schedule-card staff-schedule-calendar" aria-labelledby="staff-schedule-title">
+    <section class="staff-schedule-card staff-schedule-calendar" aria-labelledby="staff-schedule-title" data-full-schedule>
         <header>
             <h1 id="staff-schedule-title">Lịch sản xuất</h1>
             <p id="staff-schedule-range">@if (Model.IsDaySchedule) { <text>Ngày @selectedDay.ToString("dd/MM/yyyy")</text> } else { <text>Tuần @days[0].ToString("dd/MM/yyyy") – @days[^1].ToString("dd/MM/yyyy")</text> }</p>
@@ -173,6 +178,9 @@
                                                                 @foreach (var assignment in stage.DistinctBy(assignment => assignment.StaffId)) {
                                                                     <li>
                                                                         @(assignment.Staff?.FullName ?? "Tài khoản đã xóa")
+                                                                        @if (Model.ScheduleAbsences.FirstOrDefault(a => a.WorkerId == assignment.StaffId && a.ShiftDate == day && a.Shift == shift) is { } absence) {
+                                                                            <span> · Dừng lúc @absence.StoppedAt.ToString("HH:mm")</span>
+                                                                        }
                                                                         @if (Model.IsStaffView && assignment.StaffId == Model.StaffWorkerId) {
                                                                             <span class="staff-schedule-self">Bạn</span>
                                                                         }
@@ -187,10 +195,11 @@
                                         @if (!string.IsNullOrWhiteSpace(cell.Plan?.Note)) {
                                             <p class="staff-schedule-note">@cell.Plan.Note</p>
                                         }
-                                        @if (Model.CanCreatePlan && day == today && cell.Status != "Cancelled") {
+                                        @if (Model.CanCreatePlan && Model.CanReportAbsenceFor(day, shift) && cell.Status != "Cancelled") {
                                             <div class="staff-schedule-actions">
-                                                <a class="staff-schedule-edit" asp-page="./Index" asp-route-PlanDate="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-EditShift="@shift" data-open-plan-edit><i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa</a>
-                                                <button type="button" class="staff-schedule-delete" data-delete-day="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-delete-label="@day.ToString("dd/MM/yyyy")" data-delete-shift="@shift"><i class="bi bi-trash" aria-hidden="true"></i> Xóa</button>
+                                                @if (day == today) { <a class="staff-schedule-edit" asp-page="./Index" asp-route-PlanDate="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-EditShift="@shift" data-open-plan-edit><i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa</a> }
+                                                @if (cell.Status != "Off" && cell.Assignments.Any(a => a.StaffId.HasValue)) { <a class="staff-schedule-edit staff-schedule-absence" asp-page="./Index" asp-page-handler="AbsenceForm" asp-route-PlanDate="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-EditShift="@shift" data-open-absence><i class="bi bi-person-dash" aria-hidden="true"></i> Báo nghỉ giữa ca</a> }
+                                                @if (day == today) { <button type="button" class="staff-schedule-delete" data-delete-day="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-delete-label="@day.ToString("dd/MM/yyyy")" data-delete-shift="@shift"><i class="bi bi-trash" aria-hidden="true"></i> Xóa</button> }
                                             </div>
                                         }
                                     }
@@ -202,6 +211,37 @@
             </table>
         </div>
     </section>
+    @if (Model.IsStaffView) {
+        <section id="personal-schedule" class="staff-schedule-card staff-schedule-calendar" aria-labelledby="personal-schedule-title" hidden>
+            <header>
+                <h1 id="personal-schedule-title">Lịch làm việc của tôi</h1>
+                <p>@if (Model.IsDaySchedule) { <text>Ngày @selectedDay.ToString("dd/MM/yyyy")</text> } else { <text>Tuần @days[0].ToString("dd/MM/yyyy") – @days[^1].ToString("dd/MM/yyyy")</text> }</p>
+            </header>
+            <div class="staff-schedule-scroll" role="region" aria-labelledby="personal-schedule-title" tabindex="0">
+                <table class="staff-schedule-table personal-schedule-table">
+                    <thead><tr><th scope="col">Ngày</th><th scope="col">Ca làm việc</th><th scope="col">Công đoạn được phân công</th><th scope="col">Trạng thái</th></tr></thead>
+                    <tbody>
+                    @{ var personalRows = 0; }
+                    @foreach (var day in days) {
+                        @foreach (var shift in PersonnelIndexModel.ProductionShifts) {
+                            var cell = Model.StaffWeekSchedule.GetValueOrDefault((day, shift));
+                            var assignments = cell?.Assignments.Where(a => a.StaffId == Model.StaffWorkerId).ToList();
+                            if (assignments is null || assignments.Count == 0) { continue; }
+                            personalRows++;
+                            <tr>
+                                <td>@vi.DateTimeFormat.GetDayName(day.DayOfWeek), @day.ToString("dd/MM/yyyy")</td>
+                                <td><strong>@shift</strong><br /><span>@PersonnelIndexModel.ShiftHours(shift)</span></td>
+                                <td>@string.Join(", ", assignments.Select(a => string.IsNullOrWhiteSpace(a.TaskDescription) ? "Chưa ghi nhận công đoạn" : ProductionAssignmentTasks.MachineName(a.TaskDescription.Trim())).Distinct(StringComparer.OrdinalIgnoreCase))</td>
+                                <td><span class="staff-schedule-status" data-status="@cell!.Status">@PersonnelIndexModel.AssignmentStatusLabel(cell.Status)</span></td>
+                            </tr>
+                        }
+                    }
+                    @if (personalRows == 0) { <tr><td colspan="4" class="personal-schedule-empty">Bạn chưa được phân công trong khoảng thời gian này.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 </div>
 @if (Model.CanCreatePlan) {
     <dialog id="staff-schedule-delete-dialog" class="staff-schedule-confirm" aria-labelledby="staff-schedule-delete-title">

@@ -61,6 +61,7 @@ public class ProductionMaterialRequest
 
 public partial class ProductionManagementDbContext
 {
+    public DbSet<ShiftWorkerAbsence> ShiftWorkerAbsences => Set<ShiftWorkerAbsence>();
     public DbSet<DailyMaterialPlan> DailyMaterialPlans => Set<DailyMaterialPlan>();
     public DbSet<ShiftProductionPlan> ShiftProductionPlans => Set<ShiftProductionPlan>();
     public DbSet<ShiftMaterialUsage> ShiftMaterialUsages => Set<ShiftMaterialUsage>();
@@ -72,6 +73,13 @@ public partial class ProductionManagementDbContext
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ShiftWorkerAbsence>(e => {
+            e.ToTable("ShiftWorkerAbsence");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.WorkerId, x.ShiftDate, x.Shift }).IsUnique();
+            e.Property(x => x.Shift).HasMaxLength(50);
+            e.Property(x => x.Reason).HasMaxLength(1000);
+        });
         ConfigureSalesExport(modelBuilder);
         modelBuilder.Entity<DailyMaterialPlan>(e=>{
             e.ToTable("DailyMaterialPlan");e.HasKey(x=>x.PlanDate);

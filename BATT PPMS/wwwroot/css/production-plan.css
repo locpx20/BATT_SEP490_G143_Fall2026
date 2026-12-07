@@ -196,7 +196,8 @@
 .labor-form-fields:not([hidden]) + .labor-form-note { padding-top: 0; }
 .labor-form-shift > fieldset[hidden] { display: none; }
 .labor-form [data-plan-edit][hidden],
-.labor-form [data-plan-lookup-error][hidden] { display: none; }
+.labor-form [data-plan-lookup-error][hidden],
+.labor-form [data-worker-schedule-error][hidden] { display: none; }
 .labor-form-quantities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .labor-form-quantities > div { display: flex; flex-direction: column; justify-content: flex-end; }
 .labor-form-stages { border-block: 1px solid var(--border); }
@@ -206,6 +207,8 @@
 .labor-form-footer { justify-content: flex-end; padding-bottom: 12px; }
 
 .labor-create-dialog {
+    position: fixed;
+    inset: 0;
     width: min(960px, calc(100% - 28px));
     max-height: calc(100dvh - 28px);
     margin: auto;
@@ -298,3 +301,22 @@
 @media (max-width: 380px) {
     .labor-filters { grid-template-columns: minmax(0, 1fr); }
 }
+.plan-staff-option .plan-worker-warning { display: block; margin-top: 4px; color: #9a5c19; font-size: 12px; line-height: 1.4; white-space: normal; }
+.plan-staff-option .plan-worker-warning[hidden] { display: none; }
+.plan-selected-warning { grid-column: 1 / -1; margin: 2px 0 4px; color: #9a5c19; font-size: 13px; line-height: 1.5; }
+.plan-selected-warning[hidden] { display: none; }
+.labor-absence-dialog { width: min(680px, calc(100% - 32px)); }
+.labor-absence-dialog [data-absence-dialog-content] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.labor-absence { margin: 0; padding: 24px 28px 28px; }
+.labor-absence-shift { display: flex; align-items: center; gap: 9px; margin-bottom: 20px; padding: 12px 15px; border-radius: 9px; background: #e9f2eb; color: #193f35; }
+.labor-absence-shift span { color: #577166; }
+.labor-absence-history { margin-bottom: 18px; padding: 14px; border: 1px solid #d9e5da; border-radius: 9px; background: #f5f8f4; }
+.labor-absence-history p { margin: 8px 0 0; }
+.labor-absence h3 { margin: 0 0 12px; font-size: 17px; }
+.labor-absence-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.labor-absence-form label { display: grid; gap: 5px; font-weight: 600; }
+.labor-absence-form :is(input, select) { width: 100%; min-height: 42px; padding: 8px; border: 1px solid #becfc2; border-radius: 8px; background: #fff; color: #193f35; }
+.labor-absence-form p { grid-column: 1 / -1; margin: 0; }
+.labor-absence-wide, .labor-absence-actions { grid-column: 1 / -1; }
+.labor-absence-hint { color: #64796e; font-size: 13px; }
+.labor-absence-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }

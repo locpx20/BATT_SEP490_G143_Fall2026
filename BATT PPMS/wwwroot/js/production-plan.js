@@ -162,6 +162,79 @@
     shifts.forEach(updateShift);
 
     const pickers = [...form.querySelectorAll('[data-staff-picker]')];
+    let workerSchedule = [];
+    let workerRequest;
+    function updateWorkerWarnings() {
+        const chosen = [...form.querySelectorAll('[data-staff-picker] input:checked')]
+            .filter(input => !input.closest('fieldset')?.disabled);
+        pickers.forEach(picker => {
+            const shift = picker.closest('[data-plan-shift]')?.dataset.planShift;
+            const stage = picker.closest('.labor-stage-row')?.dataset.stageMachine;
+            picker.querySelectorAll('input[type="checkbox"]').forEach(input => {
+                const messages = new Set();
+                const relevant = workerSchedule.filter(row => String(row.staffId) === input.value);
+                const sameDay = relevant.filter(row => row.date === date.value);
+                const otherShifts = [...new Set(sameDay.filter(row => row.shift !== shift).map(row => row.shift))];
+                if (otherShifts.length) messages.add(`Đã phân công ${otherShifts.join(', ')} trong ngày`);
+                const sameShiftStages = [...new Set(sameDay.filter(row => row.shift === shift)
+                    .map(row => row.stage).filter(name => name && name.toLocaleLowerCase('vi') !== stage?.toLocaleLowerCase('vi')))];
+                if (sameShiftStages.length) messages.add(`Trong ca này: ${sameShiftStages.join(', ')}`);
+                if (shift === 'Ca 1' && relevant.some(row => row.date < date.value && row.shift === 'Ca 3'))
+                    messages.add('Đã phân công ca 3 ngày trước, kết thúc lúc 06:00');
+                if (shift === 'Ca 3' && relevant.some(row => row.date > date.value && row.shift === 'Ca 1'))
+                    messages.add('Đã phân công ca 1 ngày sau, bắt đầu lúc 06:00');
+                const otherChoices = chosen.filter(other => other.value === input.value && other !== input);
+                if (otherChoices.length) messages.add(`Đang chọn thêm: ${[...new Set(otherChoices.map(other => other.closest('[data-plan-shift]').dataset.planShift + ' – ' + other.closest('.labor-stage-row').querySelector('strong').textContent.trim()))].join(', ')}`);
+                const warning = input.closest('label').querySelector('[data-worker-warning]');
+                warning.textContent = [...messages].join(' · ');
+                warning.hidden = messages.size === 0;
+            });
+            const selectedWarnings = [...picker.querySelectorAll('input:checked')].map(input => {
+                const warning = input.closest('label').querySelector('[data-worker-warning]');
+                return warning.hidden ? '' : `${input.dataset.workerName}: ${warning.textContent}`;
+            }).filter(Boolean);
+            const summary = picker.closest('.labor-stage-row').querySelector('[data-selected-worker-warning]');
+            summary.textContent = selectedWarnings.join(' · ');
+            summary.hidden = selectedWarnings.length === 0;
+        });
+    }
+    async function loadWorkerSchedule() {
+        workerRequest?.abort();
+        workerSchedule = [];
+        updateWorkerWarnings();
+        if (!date.value || !date.validity.valid) return;
+        const request = new AbortController();
+        workerRequest = request;
+        const url = new URL(form.dataset.workerScheduleUrl, location.href);
+        url.searchParams.set('date', date.value);
+        const errors = form.querySelectorAll('[data-worker-schedule-error]');
+        errors.forEach(error => error.hidden = true);
+        try {
+            const response = await fetch(url, { cache: 'no-store', signal: request.signal });
+            if (!response.ok || response.redirected) throw new Error();
+            const rows = await response.json();
+            if (!Array.isArray(rows)) throw new Error();
+            workerSchedule = rows;
+            updateWorkerWarnings();
+        } catch (error) {
+            if (error.name !== 'AbortError') errors.forEach(message => message.hidden = false);
+        }
+    }
+    const initialSchedule = form.querySelector('[data-worker-schedule-initial]');
+    if (initialSchedule) {
+        try {
+            const rows = JSON.parse(initialSchedule.textContent);
+            if (!Array.isArray(rows)) throw new Error('Invalid worker schedule');
+            workerSchedule = rows;
+            updateWorkerWarnings();
+        } catch (error) {
+            console.error('Không thể hiển thị lịch công nhân:', error);
+            loadWorkerSchedule();
+        }
+    } else {
+        date.addEventListener('change', loadWorkerSchedule);
+        loadWorkerSchedule();
+    }
     function refresh(picker) {
         const inputs = [...picker.querySelectorAll('input[type="checkbox"]')];
         const selected = inputs.filter(input => input.checked);
@@ -176,7 +249,7 @@
     }
     pickers.forEach(picker => {
         refresh(picker);
-        picker.addEventListener('change', () => refresh(picker));
+        picker.addEventListener('change', () => { refresh(picker); updateWorkerWarnings(); });
         picker.querySelectorAll('input').forEach(input => input.addEventListener('invalid', () => { picker.open = true; }));
     });
     document.addEventListener('click', event => pickers.forEach(picker => { if (!picker.contains(event.target)) picker.open = false; }));
@@ -223,6 +296,32 @@
     let editTrigger = null;
     editDialog.querySelector('[data-edit-dialog-close]').addEventListener('click', () => editDialog.close());
     editDialog.addEventListener('close', () => editTrigger?.focus({ preventScroll: true }));
+
+    const absenceDialog = document.getElementById('labor-absence-dialog');
+    if (absenceDialog) {
+        const content = absenceDialog.querySelector('[data-absence-dialog-content]');
+        let absenceTrigger;
+        absenceDialog.querySelector('[data-absence-dialog-close]').addEventListener('click', () => absenceDialog.close());
+        absenceDialog.addEventListener('close', () => absenceTrigger?.focus({ preventScroll: true }));
+        document.addEventListener('click', async event => {
+            const link = event.target.closest('a[data-open-absence]');
+            if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            absenceTrigger = link;
+            content.textContent = 'Đang tải thông tin ca...';
+            absenceDialog.showModal();
+            try {
+                const response = await fetch(link.href, { cache: 'no-store' });
+                if (!response.ok || response.redirected) throw new Error();
+                content.innerHTML = await response.text();
+                window.BattSelect?.init(content);
+                content.querySelector('[data-absence-cancel]')?.addEventListener('click', () => absenceDialog.close());
+                content.querySelector('select[name="workerId"]')?.focus();
+            } catch {
+                content.textContent = 'Không tải được thông tin ca. Vui lòng thử lại.';
+            }
+        });
+    }
 
     function showEditMessage(message) {
         const paragraph = document.createElement('p');

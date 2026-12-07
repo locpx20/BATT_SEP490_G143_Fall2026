@@ -58,6 +58,14 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
         Need(a != null && a.Status != "Cancelled", "Không tìm thấy phân công hợp lệ của bạn.");
         return a!;
     }
+    private async Task<HashSet<(DateOnly, string)>> StoppedShifts(int staff, DateOnly[] dates) {
+        if (dates.Length == 0) return [];
+        try {
+            var rows = await db.ShiftWorkerAbsences.AsNoTracking().Where(a => a.WorkerId == staff && dates.Contains(a.ShiftDate))
+                .Select(a => new { a.ShiftDate, a.Shift }).ToListAsync();
+            return rows.Select(a => (a.ShiftDate, a.Shift)).ToHashSet();
+        } catch (SqlException ex) when (ex.Number == 208) { return []; }
+    }
     public async Task<List<PersonnelAssignment>> AssignedShiftOptions(int staff, int preferredAssignmentId = 0, bool includePast = false)
     {
         var today = DateOnly.FromDateTime(Now);
@@ -73,6 +81,8 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public async Task<List<QcShiftOption>> QcShiftOptions(int staff, bool includePast = false)
     {
         var assignments = (await AssignedShiftOptions(staff, includePast: includePast)).Where(a => LotCode.ShiftNumber(a.Shift).HasValue).ToList();
+        var stopped = await StoppedShifts(staff, assignments.Select(a => a.AssignmentDate).Distinct().ToArray());
+        assignments = assignments.Where(a => !stopped.Contains((a.AssignmentDate, a.Shift ?? ""))).ToList();
         if (assignments.Count == 0)
             return [];
 
@@ -106,7 +116,9 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
                     && review.Report.Assignment.Shift == a.Shift)
             })
             .ToListAsync();
-        var chipperAssignments = assignments.Where(a => ProductionAssignmentTasks.IsChipping(a.Assignment.TaskDescription)).ToList();
+        var stopped = await StoppedShifts(staff, [date]);
+        var chipperAssignments = assignments.Where(a => ProductionAssignmentTasks.IsChipping(a.Assignment.TaskDescription)
+            && !stopped.Contains((a.Assignment.AssignmentDate, a.Assignment.Shift ?? ""))).ToList();
         var availableShifts = chipperAssignments.Where(a => !a.HasReport).Select(a => a.Assignment)
             .GroupBy(a => new { a.AssignmentDate, a.Shift }).Select(shift => shift.First()).ToList();
         return (chipperAssignments.Count > 0, availableShifts);
@@ -126,6 +138,8 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public Task<int> RequestQc(int staff, int assignmentId, int? bags, string? note,
         bool hasShiftIncident = false, string? exceptionReason = null, int? recheckRequestId = null) => Change(async () => {
         await Actor(staff, RoleConstants.Staff); var a = await OwnAssignment(assignmentId, staff);
+        Need(!(await StoppedShifts(staff, [a.AssignmentDate])).Contains((a.AssignmentDate, a.Shift ?? "")),
+            "Bạn đã được ghi nhận không thể tiếp tục làm việc trong ca này.");
         var shift = LotCode.ShiftNumber(a.Shift);
         Need(shift.HasValue, "Phân công chưa có ca hợp lệ để cấp mã lô.");
         var prefix = LotCode.ShiftPrefix(a.AssignmentDate, shift!.Value);
@@ -335,6 +349,8 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public Task<int> SaveConsumption(int staff, int assignmentId, List<MaterialUsageInput> materials, string? note, int reportId = 0,
         DateOnly? selectedDate = null, string? selectedShift = null) => Change(async () => {
         await Actor(staff, RoleConstants.Staff); var assignment = await OwnAssignment(assignmentId, staff);
+        if (reportId == 0) Need(!(await StoppedShifts(staff, [assignment.AssignmentDate])).Contains((assignment.AssignmentDate, assignment.Shift ?? "")),
+            "Bạn đã được ghi nhận không thể tiếp tục làm việc trong ca này.");
         var availableKg = await db.RawMaterials.Where(x => x.Unit.Trim().ToLower() == "kg")
             .SumAsync(x => (decimal?)x.CurrentQuantity) ?? 0;
         Need(materials.Sum(x => x.Quantity ?? 0) <= availableKg,

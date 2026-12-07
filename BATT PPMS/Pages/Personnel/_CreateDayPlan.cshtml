@@ -16,9 +16,11 @@
       asp-route-SearchTerm="@(!editing ? Model.SearchTerm : null)"
       data-today="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
       data-plan-context-url="@Url.Page("./Index", "PlanContext")"
+      data-worker-schedule-url="@Url.Page("./Index", "WorkerSchedule")"
       data-scheduled-url="@(!editing ? Url.Page("./Index", "ScheduledShifts") : null)">
     @if (editing) {
         <input asp-for="EditShift" type="hidden" />
+        <script type="application/json" data-worker-schedule-initial>@Html.Raw(Model.EditWorkerScheduleJson)</script>
     }
     <div class="labor-form-body">
         @if ((editing || Model.Create) && !string.IsNullOrEmpty(Model.ErrorMessage)) {
@@ -26,6 +28,7 @@
                 <i class="bi bi-exclamation-circle" aria-hidden="true"></i> @Model.ErrorMessage
             </p>
         }
+        @if (editing && Model.NewPlanDate != today) { <p class="labor-message">Ca 3 hôm trước chỉ có thể ghi nhận công nhân dừng làm; không thể sửa phân công cũ.</p> }
         <div class="labor-form-date">
             <div>
                 <label asp-for="NewPlanDate">Ngày sản xuất</label>
@@ -111,7 +114,7 @@
                         @for (var stageIndex = 0; stageIndex < PersonnelIndexModel.ProductionStages.Count; stageIndex++) {
                             var stage = PersonnelIndexModel.ProductionStages[stageIndex];
                             var fieldName = $"ShiftInputs[{i}].Stage{stageIndex + 1}StaffIds";
-                            <div class="labor-stage-row">
+                            <div class="labor-stage-row" data-stage-machine="@ProductionAssignmentTasks.MachineName(stage.TaskDescription)">
                                 <strong>@stage.Name @if (stageIndex == 0) { <span aria-label="bắt buộc">*</span> }</strong>
                                 <details class="plan-staff-picker" data-staff-picker data-staff-required="@(stageIndex == 0 ? "true" : "false")">
                                     <summary>
@@ -123,19 +126,21 @@
                                         @foreach (var worker in Model.AvailableStaff) {
                                             var isSelected = workersByStage[stageIndex].Contains(worker.UserId);
                                             var isActiveStaff = worker.Status == StatusConstants.Active && worker.Role.RoleName == RoleConstants.Staff;
-                                            if (!isSelected && !isActiveStaff) { continue; }
+                                            if ((!isSelected && !isActiveStaff) || Model.ShiftAbsences.Any(a => a.WorkerId == worker.UserId)) { continue; }
                                             <label class="plan-staff-option">
                                                 <input type="checkbox" name="@fieldName" value="@worker.UserId"
                                                        checked="@isSelected" data-worker-name="@worker.FullName" />
-                                                <span>@worker.FullName <small>@worker.Username</small></span>
+                                                <span>@worker.FullName <small>@worker.Username</small><small class="plan-worker-warning" data-worker-warning hidden></small></span>
                                             </label>
                                         }
                                         @if (Model.AvailableStaff.Count == 0) { <p>Chưa có công nhân đang hoạt động.</p> }
                                     </div>
                                 </details>
+                                <p class="plan-selected-warning" data-selected-worker-warning role="status" hidden></p>
                             </div>
                         }
                     </div>
+                    <p class="labor-message labor-message-error" role="status" data-worker-schedule-error hidden>Không tải được lịch công nhân. Hãy thử chọn lại ngày.</p>
                 </fieldset>
                 <fieldset class="labor-form-note" data-plan-note hidden="@scheduled" disabled="@scheduled">
                     <label asp-for="ShiftInputs[i].Note">Ghi chú</label>
@@ -153,7 +158,7 @@
         } else {
             <button class="labor-button" type="button" data-plan-close>Hủy</button>
         }
-        <button class="labor-button labor-primary" type="submit" disabled="@(!editing && Model.ExistingCreateShifts.Count == shifts.Count)">
+        <button class="labor-button labor-primary" type="submit" disabled="@((editing && Model.NewPlanDate != today) || (!editing && Model.ExistingCreateShifts.Count == shifts.Count))">
             <i class="bi bi-check2-circle" aria-hidden="true"></i> @(editing ? "Lưu chỉnh sửa" : "Lưu phân công công việc")
         </button>
     </footer>

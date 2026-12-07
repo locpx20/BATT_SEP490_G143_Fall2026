@@ -37,6 +37,37 @@
             });
             const warehouseNotice = document.querySelector('[data-warehouse-schedule-notice]');
             if (warehouseNotice) window.setTimeout(() => warehouseNotice.remove(), 10000);
+            const personalToggle = document.querySelector('[data-personal-schedule-toggle]');
+            if (personalToggle) {
+                const fullSchedule = document.querySelector('[data-full-schedule]');
+                const personalSchedule = document.getElementById('personal-schedule');
+                const storageKey = 'staff-personal-schedule-@Model.StaffWorkerId';
+                const generalViews = document.querySelectorAll('[data-general-schedule-view]');
+                const selectedGeneralView = document.querySelector('[data-general-schedule-view].is-active');
+                function showPersonalSchedule(personal) {
+                    fullSchedule.hidden = personal;
+                    personalSchedule.hidden = !personal;
+                    personalToggle.setAttribute('aria-pressed', String(personal));
+                    personalToggle.classList.toggle('is-active', personal);
+                    generalViews.forEach(view => {
+                        const active = !personal && view === selectedGeneralView;
+                        view.classList.toggle('is-active', active);
+                        if (active) view.setAttribute('aria-current', 'page');
+                        else view.removeAttribute('aria-current');
+                    });
+                }
+                let personal = false;
+                try { personal = sessionStorage.getItem(storageKey) === 'true'; } catch { }
+                showPersonalSchedule(personal);
+                personalToggle.addEventListener('click', () => {
+                    personal = !personal;
+                    showPersonalSchedule(personal);
+                    try { sessionStorage.setItem(storageKey, String(personal)); } catch { }
+                });
+                generalViews.forEach(view => view.addEventListener('click', () => {
+                    try { sessionStorage.removeItem(storageKey); } catch { }
+                }));
+            }
             const deleteDialog = document.getElementById('staff-schedule-delete-dialog');
             document.querySelectorAll('[data-delete-day]').forEach(button => button.addEventListener('click', () => {
                 deleteDialog.querySelector('[data-delete-date-input]').value = button.dataset.deleteDay;
@@ -67,6 +98,13 @@
                 <button class="labor-dialog-close" type="button" aria-label="Đóng" data-edit-dialog-close><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </header>
             <div data-edit-dialog-content><p class="labor-message" role="status">Đang tải phiếu chỉnh sửa...</p></div>
+        </dialog>
+        <dialog class="labor-create-dialog labor-absence-dialog" id="labor-absence-dialog" aria-labelledby="labor-absence-title">
+            <header class="labor-dialog-head">
+                <h2 id="labor-absence-title"><i class="bi bi-person-dash" aria-hidden="true"></i> Báo nghỉ giữa ca</h2>
+                <button class="labor-dialog-close" type="button" aria-label="Đóng" data-absence-dialog-close><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </header>
+            <div data-absence-dialog-content><p class="labor-message" role="status">Đang tải thông tin ca...</p></div>
         </dialog>
         </div>
     }

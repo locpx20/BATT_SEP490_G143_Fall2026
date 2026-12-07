@@ -29,6 +29,11 @@
 .staff-schedule-view { padding: 8px 16px; border-radius: 7px; color: var(--schedule-ink); font-weight: 600; text-decoration: none; }
 .staff-schedule-view.is-active { background: #193f35; color: #fff; }
 .staff-schedule-view:focus-visible { outline: 2px solid #b5974f; outline-offset: 2px; }
+.staff-schedule-personal-toggle { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 16px 8px; padding: 8px 14px; border: 1px solid #b9cfc1; border-radius: 9px; background: #fff; color: var(--schedule-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.staff-schedule-personal-toggle.is-active { border-color: #193f35; background: #193f35; color: #fff; }
+.personal-schedule-table { min-width: 600px; }
+.personal-schedule-table td span:not(.staff-schedule-status) { color: var(--schedule-muted); font-size: 13px; }
+.personal-schedule-table .personal-schedule-empty { padding: 28px; text-align: center; color: var(--schedule-muted); }
 .staff-schedule-table.staff-schedule-table-day { min-width: 520px; }
 
 .staff-schedule-manager-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
@@ -40,6 +45,7 @@
 .staff-schedule-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .staff-schedule-edit, .staff-schedule-delete { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #cdded3; border-radius: 6px; background: #f5f8f4; color: #215c49; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .staff-schedule-delete { color: #a55449; border-color: #e6c8c1; background: #fcf4f1; }
+.staff-schedule-absence { color: #805c25; border-color: #e7d6b3; background: #fff9ed; }
 .staff-schedule-confirm { position: fixed; inset: 0; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-y: auto; border: 1px solid var(--schedule-border, #dce3de); border-radius: 14px; color: #243d35; }
 .staff-schedule-confirm::backdrop { background: rgb(20 46 37 / 52%); }
 .staff-schedule-confirm h2 { margin: 0 0 14px; font-size: 21px; }

@@ -34,6 +34,7 @@ namespace BATT_PPMS.Pages.Personnel
         public bool CanCreatePlan { get; set; }
         public bool IsEditingPlan => !string.IsNullOrEmpty(EditShift);
         public IReadOnlyList<string> ExistingCreateShifts { get; private set; } = [];
+        public IReadOnlyList<string> ExpiredCreateShifts { get; private set; } = [];
         public List<PersonnelAssignment> ShiftWorkers { get; private set; } = [];
         public List<ShiftWorkerAbsence> ShiftAbsences { get; private set; } = [];
         public bool AbsenceStorageAvailable { get; private set; }
@@ -141,6 +142,7 @@ namespace BATT_PPMS.Pages.Personnel
                 var today = Today;
                 NewPlanDate = PlanDate is { } day && day >= today ? day : today;
                 ExistingCreateShifts = await FindScheduledShiftsAsync(NewPlanDate, ProductionShifts);
+                ExpiredCreateShifts = FindExpiredShifts(NewPlanDate, ProductionShifts);
                 await LoadAvailableStaffAsync();
                 await LoadStaffWeekAsync();
                 DisplayDate = PlanDate ?? Today;
@@ -157,7 +159,10 @@ namespace BATT_PPMS.Pages.Personnel
             if (!ModelState.IsValid || date < Today || date.Year > 2100)
                 return BadRequest();
 
-            return new JsonResult(await FindScheduledShiftsAsync(date, ProductionShifts));
+            return new JsonResult(new {
+                scheduled = await FindScheduledShiftsAsync(date, ProductionShifts),
+                expired = FindExpiredShifts(date, ProductionShifts)
+            });
         }
 
         public async Task<IActionResult> OnGetWorkerScheduleAsync(DateOnly date)
@@ -249,6 +254,12 @@ namespace BATT_PPMS.Pages.Personnel
                 .Union(_context.ShiftProductionPlans.AsNoTracking()
                     .Where(plan => plan.PlanDate == day && shifts.Contains(plan.Shift)).Select(plan => plan.Shift))
                 .ToArrayAsync();
+
+        private static string[] FindExpiredShifts(DateOnly day, IReadOnlyList<string> shifts)
+        {
+            var now = ProductionFlow.Now;
+            return shifts.Where(shift => ProductionFlow.ShiftEnd(day, shift) is DateTime end && now >= end).ToArray();
+        }
 
         private async Task LoadScheduleAsync()
         {
@@ -608,7 +619,10 @@ namespace BATT_PPMS.Pages.Personnel
             if (Create)
             {
                 if (NewPlanDate >= Today && NewPlanDate.Year <= 2100)
+                {
                     ExistingCreateShifts = await FindScheduledShiftsAsync(NewPlanDate, ProductionShifts);
+                    ExpiredCreateShifts = FindExpiredShifts(NewPlanDate, ProductionShifts);
+                }
                 await LoadStaffWeekAsync();
                 DisplayDate = PlanDate ?? Today;
             }
@@ -700,6 +714,10 @@ namespace BATT_PPMS.Pages.Personnel
             if (shifts.Count == 0)
                 return await ShowPlanErrorAsync("Vui lòng chọn Phân công hoặc Nghỉ cho ít nhất một ca.");
 
+            var expiredShifts = FindExpiredShifts(NewPlanDate, shifts.Select(shift => shift.Name).ToArray());
+            if (expiredShifts.Length > 0)
+                return await ShowPlanErrorAsync($"{string.Join(", ", expiredShifts)} đã hết giờ, không thể tạo phân công mới.");
+
             foreach (var (name, input) in shifts)
             {
                 if (ValidateShiftInput(name, input) is { } error)
@@ -721,6 +739,9 @@ namespace BATT_PPMS.Pages.Personnel
                 var existing = await FindScheduledShiftsAsync(NewPlanDate, shiftNames);
                 if (existing.Length > 0)
                     throw new ProductionFlowException($"{string.Join(", ", existing.Order())} đã có lịch ngày {NewPlanDate:dd/MM/yyyy}. Chỉ chọn ca chưa có lịch khi tạo phiếu mới.");
+                expiredShifts = FindExpiredShifts(NewPlanDate, shiftNames);
+                if (expiredShifts.Length > 0)
+                    throw new ProductionFlowException($"{string.Join(", ", expiredShifts)} đã hết giờ, không thể tạo phân công mới.");
                 if (offNames.Length > 0 && await HasShiftRecordsAsync(_context.PersonnelAssignments
                     .Where(a => a.AssignmentDate == NewPlanDate && offNames.Contains(a.Shift))))
                     throw new ProductionFlowException("Ca đã có báo cáo hoặc yêu cầu nghiệp vụ không thể chuyển sang nghỉ.");

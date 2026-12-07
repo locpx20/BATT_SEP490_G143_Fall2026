@@ -19,6 +19,7 @@
     const contextTotalKg = form.querySelector('[data-plan-total-kg]');
     const contextMachines = form.querySelector('[data-plan-machines]');
     const quantityFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+    let availableForPlanKg = null;
     let contextRequest;
     function contextRow(list, name, value, description, state) {
         const row = document.createElement('li');
@@ -45,10 +46,14 @@
         contextMessage.hidden = true;
         contextContent.hidden = true;
         try {
-            const response = await fetch(form.dataset.planContextUrl, { cache: 'no-store', signal: request.signal });
+            const url = new URL(form.dataset.planContextUrl, location.href);
+            if (date?.value) url.searchParams.set('date', date.value);
+            if (form.dataset.editShift) url.searchParams.set('excludeShift', form.dataset.editShift);
+            const response = await fetch(url, { cache: 'no-store', signal: request.signal });
             if (!response.ok || response.redirected) throw new Error();
             const data = await response.json();
             if (!Array.isArray(data.stages)) throw new Error();
+            availableForPlanKg = Number(data.availableForPlanKg) || 0;
             contextTotalKg.textContent = data.totalKg == null ? 'Chưa có dữ liệu kg' : `${quantityFormat.format(data.totalKg)} kg`;
             contextMachines.replaceChildren();
             for (const stage of data.stages) {
@@ -62,10 +67,40 @@
                 }
             }
             contextContent.hidden = false;
+            refreshMaterialLimits();
         } catch (error) {
             if (error.name === 'AbortError') return;
+            availableForPlanKg = null;
+            refreshMaterialLimits();
             contextMessage.textContent = 'Không tải được tồn kho và tình trạng máy. Vui lòng mở lại phiếu để thử lại.';
             contextMessage.hidden = false;
+        }
+    }
+    function refreshMaterialLimits() {
+        if (availableForPlanKg == null) {
+            shifts.forEach(shift => {
+                const input = shift.querySelector('[data-plan-material]');
+                if (!input) return;
+                input.setCustomValidity('');
+            });
+            return;
+        }
+        let remainingKg = availableForPlanKg;
+        for (const shift of shifts) {
+            const input = shift.querySelector('[data-plan-material]');
+            const mode = shift.querySelector('[data-plan-mode]');
+            if (!input) continue;
+            const isPlannedWork = mode?.value === 'Work' && !input.disabled;
+            const capacityKg = Math.max(0, remainingKg);
+            input.max = capacityKg.toFixed(2);
+            const enteredKg = input.valueAsNumber;
+            const hasQuantity = Number.isFinite(enteredKg) && enteredKg > 0;
+            const exceeds = isPlannedWork && hasQuantity && enteredKg > capacityKg;
+            input.setCustomValidity(exceeds ? 'Số nguyên liệu dự kiến vượt quá lượng còn khả dụng trong kho.' : '');
+            if (isPlannedWork) {
+                const afterShiftKg = remainingKg - (hasQuantity ? enteredKg : 0);
+                if (hasQuantity) remainingKg = afterShiftKg;
+            }
         }
     }
     function updateShift(shift) {
@@ -142,7 +177,10 @@
     }
 
     shifts.forEach(shift => {
-        shift.querySelector('[data-plan-mode]').addEventListener('change', () => updateShift(shift));
+        shift.querySelector('[data-plan-mode]').addEventListener('change', () => {
+            updateShift(shift);
+            refreshMaterialLimits();
+        });
         const material = shift.querySelector('[data-plan-material]');
         const finished = shift.querySelector('[data-plan-finished]');
         if (material && finished) {
@@ -151,6 +189,7 @@
                 const kg = material.valueAsNumber;
                 finished.value = Number.isFinite(kg) && kg > 0
                     ? (Math.round(kg * 4 / 9 * 100) / 100).toFixed(2) : '';
+                refreshMaterialLimits();
             };
             material.addEventListener('input', calculate);
             material.addEventListener('invalid', () => {
@@ -158,13 +197,14 @@
                 const validity = material.validity;
                 material.setCustomValidity(validity.valueMissing ? 'Vui lòng nhập nguyên liệu tiêu thụ dự kiến.'
                     : validity.rangeUnderflow ? 'Khối lượng nguyên liệu phải lớn hơn 0 kg.'
-                    : validity.rangeOverflow ? 'Khối lượng nguyên liệu vượt quá giới hạn cho phép.'
+                    : validity.rangeOverflow ? 'Khối lượng nguyên liệu vượt quá lượng còn khả dụng trong kho.'
                     : validity.stepMismatch ? 'Khối lượng nguyên liệu có tối đa 2 chữ số thập phân.'
                     : 'Vui lòng nhập khối lượng nguyên liệu hợp lệ.');
             });
             calculate();
         }
     });
+    if (date) date.addEventListener('change', loadPlanContext);
     if (form.dataset.scheduledUrl) {
         date.addEventListener('change', loadScheduledShifts);
         window.setInterval(() => {
@@ -186,28 +226,35 @@
                 const messages = new Set();
                 const relevant = workerSchedule.filter(row => String(row.staffId) === input.value);
                 const sameDay = relevant.filter(row => row.date === date.value);
-                const otherShifts = [...new Set(sameDay.filter(row => row.shift !== shift).map(row => row.shift))];
-                if (otherShifts.length) messages.add(`Đã phân công ${otherShifts.join(', ')} trong ngày`);
-                const sameShiftStages = [...new Set(sameDay.filter(row => row.shift === shift)
-                    .map(row => row.stage).filter(name => name && name.toLocaleLowerCase('vi') !== stage?.toLocaleLowerCase('vi')))];
-                if (sameShiftStages.length) messages.add(`Trong ca này: ${sameShiftStages.join(', ')}`);
+                const assignedElsewhere = sameDay.filter(row => row.shift !== shift
+                    || row.stage?.toLocaleLowerCase('vi') !== stage?.toLocaleLowerCase('vi'));
+                if (assignedElsewhere.length) {
+                    const stagesByShift = new Map();
+                    for (const assignment of assignedElsewhere) {
+                        if (!stagesByShift.has(assignment.shift)) stagesByShift.set(assignment.shift, new Set());
+                        stagesByShift.get(assignment.shift).add(assignment.stage || 'Chưa rõ công đoạn');
+                    }
+                    const details = [...stagesByShift]
+                        .map(([assignedShift, stages]) => `${assignedShift}: ${[...stages].join(', ')}`);
+                    messages.add(`${input.dataset.workerName} đã được phân công ${assignedElsewhere.length} lần ở ${details.join('; ')}`);
+                }
                 if (shift === 'Ca 1' && relevant.some(row => row.date < date.value && row.shift === 'Ca 3'))
                     messages.add('Đã phân công ca 3 ngày trước, kết thúc lúc 06:00');
                 if (shift === 'Ca 3' && relevant.some(row => row.date > date.value && row.shift === 'Ca 1'))
                     messages.add('Đã phân công ca 1 ngày sau, bắt đầu lúc 06:00');
-                const otherChoices = chosen.filter(other => other.value === input.value && other !== input);
-                if (otherChoices.length) messages.add(`Đang chọn thêm: ${[...new Set(otherChoices.map(other => other.closest('[data-plan-shift]').dataset.planShift + ' – ' + other.closest('.labor-stage-row').querySelector('strong').textContent.trim()))].join(', ')}`);
+                const selectedElsewhere = chosen.filter(other => other.value === input.value && other !== input);
+                if (selectedElsewhere.length) {
+                    const details = [...new Set(selectedElsewhere.map(other => {
+                        const selectedShift = other.closest('[data-plan-shift]').dataset.planShift;
+                        const selectedStage = other.closest('.labor-stage-row').querySelector('strong').textContent.trim();
+                        return `${selectedShift} – ${selectedStage}`;
+                    }))];
+                    messages.add(`Đã Phân ${selectedElsewhere.length} công đoạn: ${details.join(', ')}`);
+                }
                 const warning = input.closest('label').querySelector('[data-worker-warning]');
                 warning.textContent = [...messages].join(' · ');
                 warning.hidden = messages.size === 0;
             });
-            const selectedWarnings = [...picker.querySelectorAll('input:checked')].map(input => {
-                const warning = input.closest('label').querySelector('[data-worker-warning]');
-                return warning.hidden ? '' : `${input.dataset.workerName}: ${warning.textContent}`;
-            }).filter(Boolean);
-            const summary = picker.closest('.labor-stage-row').querySelector('[data-selected-worker-warning]');
-            summary.textContent = selectedWarnings.join(' · ');
-            summary.hidden = selectedWarnings.length === 0;
         });
     }
     async function loadWorkerSchedule() {

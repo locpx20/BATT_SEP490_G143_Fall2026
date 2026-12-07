@@ -41,7 +41,7 @@ namespace BATT_PPMS.Pages.Personnel
         public string EditWorkerScheduleJson { get; private set; } = "[]";
         public sealed record PlanMachine(string MachineCode, string MachineName, string Status, bool Stopped, string? Repair);
         public sealed record PlanMachineStage(string Name, List<PlanMachine> Machines);
-        public sealed record PlanContext(decimal? TotalKg, List<PlanMachineStage> Stages);
+        public sealed record PlanContext(decimal? TotalKg, decimal AvailableForPlanKg, List<PlanMachineStage> Stages);
         public bool IsStaffView => IsStaff;
         public bool IsOwnerView => IsOwner;
         public bool IsWarehouseView => IsWarehouseStaff;
@@ -200,19 +200,28 @@ namespace BATT_PPMS.Pages.Personnel
             return result is PageResult ? Partial("_ShiftAbsenceForm", this) : result;
         }
 
-        public async Task<IActionResult> OnGetPlanContextAsync()
+        public async Task<IActionResult> OnGetPlanContextAsync(DateOnly? date, string? excludeShift)
         {
             var check = RequireRole(RoleConstants.Manager);
             if (check != null) return check;
+            if (date is { } planDate && (planDate.Year is < 2000 or > 2100 || excludeShift != null && !ProductionShifts.Contains(excludeShift)))
+                return BadRequest();
             Response.Headers.CacheControl = "no-store";
-            return new JsonResult(await ReadPlanContextAsync());
+            return new JsonResult(await ReadPlanContextAsync(date, excludeShift));
         }
 
-        private async Task<PlanContext> ReadPlanContextAsync()
+        private async Task<PlanContext> ReadPlanContextAsync(DateOnly? date = null, string? excludeShift = null)
         {
             var totalKg = await _context.RawMaterials.AsNoTracking()
                 .Where(m => m.Unit.Trim().ToLower() == "kg")
                 .SumAsync(m => (decimal?)m.CurrentQuantity);
+            var reservedKg = date is { } planDate
+                ? await _context.ShiftProductionPlans.AsNoTracking()
+                    .Where(plan => plan.PlanDate == planDate && !plan.IsDayOff
+                        && (excludeShift == null || plan.Shift != excludeShift))
+                    .SumAsync(plan => (decimal?)plan.ExpectedMaterialKg) ?? 0m
+                : 0m;
+            var availableForPlanKg = Math.Max(0m, (totalKg ?? 0m) - reservedKg);
             var machines = await _context.Machines.AsNoTracking()
                 .OrderBy(m => m.MachineName).ThenBy(m => m.MachineId)
                 .Select(m => new { m.MachineId, m.MachineCode, m.MachineName, m.Status }).ToListAsync();
@@ -244,7 +253,19 @@ namespace BATT_PPMS.Pages.Personnel
                     return new PlanMachine(m.MachineCode, m.MachineName, status, stopped,
                         repairStatus == null ? null : RepairStatus.Label(repairStatus.Status));
                 }).ToList())).ToList();
-            return new PlanContext(totalKg, stages);
+            return new PlanContext(totalKg, availableForPlanKg, stages);
+        }
+
+        private async Task<decimal> GetPlanMaterialCapacityAsync(DateOnly day, string? excludeShift = null)
+        {
+            var totalKg = await _context.RawMaterials.AsNoTracking()
+                .Where(m => m.Unit.Trim().ToLower() == "kg")
+                .SumAsync(m => (decimal?)m.CurrentQuantity) ?? 0m;
+            var reservedKg = await _context.ShiftProductionPlans.AsNoTracking()
+                .Where(plan => plan.PlanDate == day && !plan.IsDayOff
+                    && (excludeShift == null || plan.Shift != excludeShift))
+                .SumAsync(plan => (decimal?)plan.ExpectedMaterialKg) ?? 0m;
+            return Math.Max(0m, totalKg - reservedKg);
         }
 
         private async Task<string[]> FindScheduledShiftsAsync(DateOnly day, IReadOnlyList<string> shifts) =>
@@ -742,6 +763,10 @@ namespace BATT_PPMS.Pages.Personnel
                 expiredShifts = FindExpiredShifts(NewPlanDate, shiftNames);
                 if (expiredShifts.Length > 0)
                     throw new ProductionFlowException($"{string.Join(", ", expiredShifts)} đã hết giờ, không thể tạo phân công mới.");
+                var materialCapacity = await GetPlanMaterialCapacityAsync(NewPlanDate);
+                var requestedMaterialKg = workingShifts.Sum(shift => shift.Input.ExpectedMaterialKg!.Value);
+                if (requestedMaterialKg > materialCapacity)
+                    throw new ProductionFlowException($"Tổng nguyên liệu dự kiến của các ca mới là {requestedMaterialKg.ToString("N2", CultureInfo.GetCultureInfo("vi-VN"))} kg, vượt quá lượng còn có thể phân công trong kho ({materialCapacity.ToString("N2", CultureInfo.GetCultureInfo("vi-VN"))} kg).");
                 if (offNames.Length > 0 && await HasShiftRecordsAsync(_context.PersonnelAssignments
                     .Where(a => a.AssignmentDate == NewPlanDate && offNames.Contains(a.Shift))))
                     throw new ProductionFlowException("Ca đã có báo cáo hoặc yêu cầu nghiệp vụ không thể chuyển sang nghỉ.");
@@ -835,6 +860,10 @@ namespace BATT_PPMS.Pages.Personnel
                     .SingleOrDefaultAsync(p => p.PlanDate == day && p.Shift == shift);
                 if (assignments.Count == 0 && projection == null)
                     return PlanEditUnavailable(day, "Ca này chưa có lịch để chỉnh sửa.");
+                var materialCapacity = await GetPlanMaterialCapacityAsync(day, shift);
+                var requestedMaterialKg = input.IsDayOff ? 0m : input.ExpectedMaterialKg!.Value;
+                if (requestedMaterialKg > materialCapacity)
+                    throw new ProductionFlowException($"Nguyên liệu dự kiến của ca này vượt quá lượng còn có thể phân công trong kho ({materialCapacity.ToString("N2", CultureInfo.GetCultureInfo("vi-VN"))} kg).");
 
                 var removed = new List<PersonnelAssignment>();
                 var added = new List<PersonnelAssignment>();

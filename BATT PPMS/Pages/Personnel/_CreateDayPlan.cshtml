@@ -15,6 +15,7 @@
       asp-route-StatusFilter="@(!editing ? Model.StatusFilter : null)"
       asp-route-SearchTerm="@(!editing ? Model.SearchTerm : null)"
       data-today="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+      data-edit-shift="@(editing ? Model.EditShift : null)"
       data-plan-context-url="@Url.Page("./Index", "PlanContext")"
       data-worker-schedule-url="@Url.Page("./Index", "WorkerSchedule")"
       data-scheduled-url="@(!editing ? Url.Page("./Index", "ScheduledShifts") : null)">
@@ -138,7 +139,6 @@
                                         @if (Model.AvailableStaff.Count == 0) { <p>Chưa có công nhân đang hoạt động.</p> }
                                     </div>
                                 </details>
-                                <p class="plan-selected-warning" data-selected-worker-warning role="status" hidden></p>
                             </div>
                         }
                     </div>

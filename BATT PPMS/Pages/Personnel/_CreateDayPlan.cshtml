@@ -67,6 +67,7 @@
             var shift = shifts[i];
             var shiftInput = Model.ShiftInputs[i];
             var scheduled = !editing && Model.ExistingCreateShifts.Contains(shift, StringComparer.OrdinalIgnoreCase);
+            var expired = !editing && Model.ExpiredCreateShifts.Contains(shift, StringComparer.OrdinalIgnoreCase);
             var mode = editing ? shiftInput.Mode ?? PersonnelIndexModel.ShiftMode.Work : shiftInput.SelectedMode;
             var workersByStage = shiftInput.StaffByStage;
             <section class="labor-form-shift" aria-labelledby="labor-form-shift-@i" data-plan-shift="@shift">
@@ -79,18 +80,19 @@
                         <span><i class="bi bi-clock" aria-hidden="true"></i> @PersonnelIndexModel.ShiftHours(shift)</span>
                     </div>
                     @if (!editing) {
-                        <div data-plan-existing hidden="@(!scheduled)">
+                        <div data-plan-existing hidden="@(!scheduled && !expired)">
                             <a class="labor-button" asp-page="./Index" asp-route-PlanDate="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
                                asp-route-EditShift="@shift" aria-label="Chỉnh sửa @shift" data-plan-edit
-                               hidden="@(Model.NewPlanDate != today)">
+                               hidden="@(Model.NewPlanDate != today || !scheduled)">
                                 <i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa
                             </a>
-                            <span data-plan-readonly hidden="@(Model.NewPlanDate == today)">Đã có lịch</span>
+                            <span data-plan-readonly hidden="@(Model.NewPlanDate == today || !scheduled)">Đã có lịch</span>
+                            <span data-plan-expired hidden="@(!expired)">Ca đã hết giờ, chưa phân công</span>
                         </div>
                     }
-                    <div class="labor-shift-choice" data-plan-choice hidden="@scheduled">
+                    <div class="labor-shift-choice" data-plan-choice hidden="@(scheduled || expired)">
                         <label asp-for="ShiftInputs[i].Mode">Lịch @shift.ToLowerInvariant()</label>
-                        <select asp-for="ShiftInputs[i].Mode" data-plan-mode disabled="@scheduled">
+                        <select asp-for="ShiftInputs[i].Mode" data-plan-mode disabled="@(scheduled || expired)">
                             @if (!editing) {
                                 <option value="" hidden selected="@(mode == PersonnelIndexModel.ShiftMode.Skip)">Chọn lịch ca</option>
                             }
@@ -99,7 +101,7 @@
                         </select>
                     </div>
                 </header>
-                <fieldset class="labor-form-fields" data-plan-fields aria-labelledby="labor-form-shift-@i" hidden="@scheduled" disabled="@scheduled">
+                <fieldset class="labor-form-fields" data-plan-fields aria-labelledby="labor-form-shift-@i" hidden="@(scheduled || expired)" disabled="@(scheduled || expired)">
                     <div class="labor-form-quantities">
                         <div>
                             <label asp-for="ShiftInputs[i].ExpectedMaterialKg">Nguyên liệu tiêu thụ dự kiến cho 1 ca (kg)</label>

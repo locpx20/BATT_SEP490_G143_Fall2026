@@ -1,0 +1,27 @@
+@model BATT_PPMS.Pages.Personnel.IndexModel
+@using System.Globalization
+<section class="staff-absence-request" aria-label="Gửi yêu cầu báo nghỉ">
+    @if (!Model.AbsenceStorageAvailable) {
+        <p class="staff-absence-message is-error">Cần chạy file <strong>Database/Add_StaffAbsenceApproval.sql</strong> trên cơ sở dữ liệu trước khi dùng chức năng này.</p>
+    } else {
+        var selection = $"{Model.AbsenceDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}|{Model.AbsenceShift}";
+        <div class="staff-absence-shift"><i class="bi bi-calendar3" aria-hidden="true"></i>
+            <strong>@Model.AbsenceShift</strong><span>@Model.AbsenceDate?.ToString("dd/MM/yyyy")</span>
+        </div>
+        <p class="staff-absence-hint">Yêu cầu sẽ được gửi đến quản lý để duyệt.</p>
+        <form method="post" asp-page-handler="SubmitAbsenceRequest" class="staff-absence-form">
+            <input type="hidden" name="selection" value="@selection" />
+            <div class="staff-absence-field">
+                <label for="staff-absence-stopped-at">Thời điểm dừng làm</label>
+                <input id="staff-absence-stopped-at" type="datetime-local" name="stoppedAt" required
+                       value="@Model.StaffAbsenceDefaultStoppedAt" min="@Model.StaffAbsenceShiftStartAt" max="@Model.StaffAbsenceShiftEndAt" />
+            </div>
+            <div class="staff-absence-field">
+                <label for="staff-absence-reason">Lý do</label>
+                <textarea id="staff-absence-reason" name="reason" maxlength="1000" rows="3" required
+                          placeholder="Ví dụ: sức khỏe không đảm bảo, cần rời ca"></textarea>
+            </div>
+            <button class="staff-absence-submit" type="submit"><i class="bi bi-send" aria-hidden="true"></i> Gửi báo nghỉ</button>
+        </form>
+    }
+</section>

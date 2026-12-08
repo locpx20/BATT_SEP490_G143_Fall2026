@@ -288,6 +288,8 @@
 .plan-staff-option small { display: block; font-size: 12px; }
 .plan-staff-option:has(input:checked), .plan-staff-option:hover, .plan-staff-picker summary:hover { background: var(--primary-light); }
 .plan-staff-options > p { margin: 0; padding: 12px; }
+.plan-staff-option.is-shift-limit { opacity: .48; cursor: not-allowed; }
+.plan-staff-option.is-shift-limit:hover { background: transparent; }
 
 @media (max-width: 620px) {
     .labor-header { margin-bottom: 16px; }
@@ -305,18 +307,3 @@
 .plan-staff-option .plan-worker-warning[hidden] { display: none; }
 .plan-selected-warning { grid-column: 1 / -1; margin: 2px 0 4px; color: #9a5c19; font-size: 13px; line-height: 1.5; }
 .plan-selected-warning[hidden] { display: none; }
-.labor-absence-dialog { width: min(680px, calc(100% - 32px)); }
-.labor-absence-dialog [data-absence-dialog-content] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.labor-absence { margin: 0; padding: 24px 28px 28px; }
-.labor-absence-shift { display: flex; align-items: center; gap: 9px; margin-bottom: 20px; padding: 12px 15px; border-radius: 9px; background: #e9f2eb; color: #193f35; }
-.labor-absence-shift span { color: #577166; }
-.labor-absence-history { margin-bottom: 18px; padding: 14px; border: 1px solid #d9e5da; border-radius: 9px; background: #f5f8f4; }
-.labor-absence-history p { margin: 8px 0 0; }
-.labor-absence h3 { margin: 0 0 12px; font-size: 17px; }
-.labor-absence-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.labor-absence-form label { display: grid; gap: 5px; font-weight: 600; }
-.labor-absence-form :is(input, select) { width: 100%; min-height: 42px; padding: 8px; border: 1px solid #becfc2; border-radius: 8px; background: #fff; color: #193f35; }
-.labor-absence-form p { grid-column: 1 / -1; margin: 0; }
-.labor-absence-wide, .labor-absence-actions { grid-column: 1 / -1; }
-.labor-absence-hint { color: #64796e; font-size: 13px; }
-.labor-absence-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }

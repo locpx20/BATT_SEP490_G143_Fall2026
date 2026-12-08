@@ -1,0 +1,52 @@
+@model BATT_PPMS.Pages.Personnel.IndexModel
+@using BATT_PPMS.Helpers
+@using System.Globalization
+<section class="absence-review" aria-label="Các yêu cầu báo nghỉ đang chờ duyệt">
+    @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage)) { <p class="labor-message" role="status">@Model.SuccessMessage</p> }
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <p class="labor-message labor-message-error" role="alert">@Model.ErrorMessage</p> }
+    @if (!Model.AbsenceStorageAvailable) {
+        <p class="labor-message labor-message-error">Cần chạy file <strong>Database/Add_StaffAbsenceApproval.sql</strong> trên cơ sở dữ liệu trước khi duyệt.</p>
+    } else if (Model.PendingAbsenceRequests.Count == 0) {
+        <p class="absence-review-empty" data-manager-absence-empty hidden>Ca này hiện chưa có yêu cầu báo nghỉ đang chờ duyệt.</p>
+    } else {
+        <p class="absence-review-empty" data-manager-absence-empty hidden>Ca này hiện chưa có yêu cầu báo nghỉ đang chờ duyệt.</p>
+        <div class="absence-review-list">
+            @foreach (var row in Model.PendingAbsenceRequests) {
+                var request = row.Request;
+                <article class="absence-review-card" data-manager-absence-card data-absence-date="@request.ShiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-absence-shift="@request.Shift" hidden>
+                    <div class="absence-review-summary">
+                        <h3>@row.WorkerName <small>@row.Username</small></h3>
+                        <p><strong>@request.Shift</strong> · @request.ShiftDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))</p>
+                        <p>Thời điểm dừng: <time datetime="@request.StoppedAt.ToString("O", CultureInfo.InvariantCulture)">@request.StoppedAt.ToString("HH:mm dd/MM/yyyy")</time></p>
+                        <p class="absence-review-reason">@request.Reason</p>
+                    </div>
+                    <form method="post" asp-page-handler="ReviewAbsence" class="absence-review-form">
+                        <input type="hidden" name="id" value="@request.Id" />
+                        <input type="hidden" name="returnDate" value="@request.ShiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                        <input type="hidden" name="returnShift" value="@request.Shift" />
+                        <label>Người thay thế (không bắt buộc)
+                            <select name="replacementId">
+                                <option value="">Không phân công người thay thế</option>
+                                @foreach (var worker in Model.AvailableStaff.Where(worker => worker.UserId != request.WorkerId
+                                    && worker.Status == StatusConstants.Active && worker.Role.RoleName == RoleConstants.Staff)) {
+                                    <option value="@worker.UserId">@worker.FullName</option>
+                                }
+                            </select>
+                        </label>
+                        <label>Lý do từ chối (bắt buộc khi từ chối)
+                            <input type="text" name="rejectionReason" maxlength="1000" placeholder="Nhập lý do để nhân viên biết" />
+                        </label>
+                        <div class="absence-review-actions">
+                            <button class="labor-button labor-primary" type="submit" name="decision" value="Approved">
+                                <i class="bi bi-check2" aria-hidden="true"></i> Duyệt
+                            </button>
+                            <button class="labor-button absence-review-reject" type="submit" name="decision" value="Rejected">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i> Từ chối
+                            </button>
+                        </div>
+                    </form>
+                </article>
+            }
+        </div>
+    }
+</section>

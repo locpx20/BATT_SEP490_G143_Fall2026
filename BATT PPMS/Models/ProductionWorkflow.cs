@@ -79,6 +79,8 @@ public partial class ProductionManagementDbContext
             e.HasIndex(x => new { x.WorkerId, x.ShiftDate, x.Shift }).IsUnique();
             e.Property(x => x.Shift).HasMaxLength(50);
             e.Property(x => x.Reason).HasMaxLength(1000);
+            e.Property(x => x.Status).HasMaxLength(20).HasDefaultValue("Approved");
+            e.Property(x => x.RejectionReason).HasMaxLength(1000);
         });
         ConfigureSalesExport(modelBuilder);
         modelBuilder.Entity<DailyMaterialPlan>(e=>{

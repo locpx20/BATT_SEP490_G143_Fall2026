@@ -38,6 +38,28 @@ namespace BATT_PPMS.Pages.Personnel
         public List<PersonnelAssignment> ShiftWorkers { get; private set; } = [];
         public List<ShiftWorkerAbsence> ShiftAbsences { get; private set; } = [];
         public bool AbsenceStorageAvailable { get; private set; }
+        public List<AbsenceRequestRow> PendingAbsenceRequests { get; private set; } = [];
+        public List<AbsenceShiftOption> StaffAbsenceChoices { get; private set; } = [];
+        public sealed record AbsenceRequestRow(ShiftWorkerAbsence Request, string WorkerName, string Username);
+        public sealed record AbsenceShiftOption(DateOnly Day, string Shift);
+        public DateOnly? AbsenceDate { get; private set; }
+        public string? AbsenceShift { get; private set; }
+        public string StaffAbsenceShiftStartAt => AbsenceDate is { } day && AbsenceShift is { } shift
+            ? ShiftStart(day, shift).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) : "";
+        public string StaffAbsenceShiftEndAt => AbsenceDate is { } day && AbsenceShift is { } shift
+            ? ProductionFlow.ShiftEnd(day, shift)!.Value.AddMinutes(-1).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) : "";
+        public string StaffAbsenceDefaultStoppedAt
+        {
+            get
+            {
+                if (AbsenceDate is not { } day || AbsenceShift is not { } shift) return "";
+                var start = ShiftStart(day, shift);
+                var latest = ProductionFlow.ShiftEnd(day, shift)!.Value.AddMinutes(-1);
+                if (ProductionFlow.Now >= latest) return "";
+                return (ProductionFlow.Now < start ? start : ProductionFlow.Now)
+                    .ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+            }
+        }
         public string EditWorkerScheduleJson { get; private set; } = "[]";
         public sealed record PlanMachine(string MachineCode, string MachineName, string Status, bool Stopped, string? Repair);
         public sealed record PlanMachineStage(string Name, List<PlanMachine> Machines);
@@ -88,6 +110,10 @@ namespace BATT_PPMS.Pages.Personnel
         public DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         public bool CanReportAbsenceFor(DateOnly day, string? shift) => day == Today
             || (shift == "Ca 3" && day == Today.AddDays(-1) && ProductionFlow.Now < day.AddDays(1).ToDateTime(new TimeOnly(6, 0)));
+        public bool CanSubmitAbsenceFor(DateOnly day, string? shift) => shift != null
+            && ProductionShifts.Contains(shift)
+            && (day >= Today || (shift == "Ca 3" && day == Today.AddDays(-1)
+                && ProductionFlow.Now < day.AddDays(1).ToDateTime(new TimeOnly(6, 0))));
         public DateOnly? DisplayDate { get; private set; }
 
         // ── Filters ──────────────────────────────────────────────────────────
@@ -145,6 +171,7 @@ namespace BATT_PPMS.Pages.Personnel
                 ExpiredCreateShifts = FindExpiredShifts(NewPlanDate, ProductionShifts);
                 await LoadAvailableStaffAsync();
                 await LoadStaffWeekAsync();
+                await LoadPendingAbsenceRequestsAsync();
                 DisplayDate = PlanDate ?? Today;
                 return Page();
             }
@@ -191,13 +218,60 @@ namespace BATT_PPMS.Pages.Personnel
             return result is PageResult ? Partial("_CreateDayPlan", this) : result;
         }
 
-        public async Task<IActionResult> OnGetAbsenceFormAsync()
+        public async Task<IActionResult> OnGetStaffAbsenceFormAsync(DateOnly day, string? shift)
         {
-            var check = RequireRole(RoleConstants.Manager);
+            var check = RequireRole(RoleConstants.Staff);
             if (check != null) return check;
-            CanCreatePlan = true;
-            var result = await OpenPlanEditorAsync();
-            return result is PageResult ? Partial("_ShiftAbsenceForm", this) : result;
+            if (shift == null || !ProductionShifts.Contains(shift) || !CanSubmitAbsenceFor(day, shift)
+                || !await EditableAssignments(day, shift).AnyAsync(assignment => assignment.StaffId == CurrentUserId))
+                return BadRequest();
+
+            AbsenceDate = day;
+            AbsenceShift = shift;
+            await LoadStaffAbsenceChoicesAsync();
+            if (AbsenceStorageAvailable && !StaffAbsenceChoices.Any(choice => choice.Day == day && choice.Shift == shift))
+                return BadRequest();
+            return Partial("_StaffAbsenceRequest", this);
+        }
+
+        private async Task LoadStaffAbsenceChoicesAsync()
+        {
+            if (AbsenceDate is not { } day || AbsenceShift is not { } shift) return;
+            try
+            {
+                var hasActiveRequest = await _context.ShiftWorkerAbsences.AsNoTracking()
+                    .AnyAsync(a => a.WorkerId == CurrentUserId && a.ShiftDate == day && a.Shift == shift
+                        && (a.Status == "Pending" || a.Status == "Approved"));
+                AbsenceStorageAvailable = true;
+                StaffAbsenceChoices = hasActiveRequest ? [] : [new AbsenceShiftOption(day, shift)];
+            }
+            catch (SqlException ex) when (ex.Number is 207 or 208) { AbsenceStorageAvailable = false; }
+        }
+
+        private async Task LoadPendingAbsenceRequestsAsync()
+        {
+            if (!AbsenceStorageAvailable) return;
+            try
+            {
+            var requests = await _context.ShiftWorkerAbsences.AsNoTracking()
+                .Where(request => request.Status == "Pending")
+                .OrderBy(request => request.ShiftDate).ThenBy(request => request.StoppedAt)
+                .ToListAsync();
+            var workerIds = requests.Select(request => request.WorkerId).Distinct().ToArray();
+            var workers = await _context.Users.AsNoTracking().Where(user => workerIds.Contains(user.UserId))
+                .Select(user => new { user.UserId, user.FullName, user.Username }).ToDictionaryAsync(user => user.UserId);
+            PendingAbsenceRequests = requests.Select(request => new AbsenceRequestRow(request,
+                workers.GetValueOrDefault(request.WorkerId)?.FullName ?? $"Nhân viên #{request.WorkerId}",
+                workers.GetValueOrDefault(request.WorkerId)?.Username ?? "")).ToList();
+            AbsenceStorageAvailable = true;
+            }
+            catch (SqlException ex) when (ex.Number is 207 or 208) { AbsenceStorageAvailable = false; }
+        }
+
+        private static DateTime ShiftStart(DateOnly day, string shift)
+        {
+            var startTime = shift switch { "Ca 1" => new TimeOnly(6, 0), "Ca 2" => new TimeOnly(14, 0), _ => new TimeOnly(22, 0) };
+            return day.ToDateTime(startTime);
         }
 
         public async Task<IActionResult> OnGetPlanContextAsync(DateOnly? date, string? excludeShift)
@@ -266,6 +340,35 @@ namespace BATT_PPMS.Pages.Personnel
                     && (excludeShift == null || plan.Shift != excludeShift))
                 .SumAsync(plan => (decimal?)plan.ExpectedMaterialKg) ?? 0m;
             return Math.Max(0m, totalKg - reservedKg);
+        }
+
+        private async Task EnsureMaxTwoShiftsPerWorkerAsync(DateOnly day,
+            IEnumerable<(int StaffId, string Shift)> proposedAssignments, string? excludeShift = null)
+        {
+            var proposed = proposedAssignments.Distinct().ToArray();
+            if (proposed.Length == 0) return;
+
+            var workerIds = proposed.Select(item => item.StaffId).Distinct().ToArray();
+            var existing = await _context.PersonnelAssignments.AsNoTracking()
+                .Where(a => a.AssignmentDate == day && a.StaffId.HasValue && workerIds.Contains(a.StaffId.Value)
+                    && a.Shift != null && a.Status != "Cancelled"
+                    && (excludeShift == null || a.Shift != excludeShift))
+                .Select(a => new { StaffId = a.StaffId!.Value, Shift = a.Shift! })
+                .ToListAsync();
+            var overLimitIds = existing.Select(a => (a.StaffId, a.Shift))
+                .Concat(proposed)
+                .Distinct()
+                .GroupBy(a => a.StaffId)
+                .Where(group => group.Select(a => a.Shift).Distinct().Count() > 2)
+                .Select(group => group.Key)
+                .ToArray();
+            if (overLimitIds.Length == 0) return;
+
+            var names = await _context.Users.AsNoTracking()
+                .Where(user => overLimitIds.Contains(user.UserId))
+                .Select(user => user.FullName)
+                .ToListAsync();
+            throw new ProductionFlowException($"{string.Join(", ", names)} đã được phân công đủ 2 ca trong ngày, không thể chọn thêm ca.");
         }
 
         private async Task<string[]> FindScheduledShiftsAsync(DateOnly day, IReadOnlyList<string> shifts) =>
@@ -432,8 +535,8 @@ namespace BATT_PPMS.Pages.Personnel
             var scheduleStart = IsDaySchedule ? SelectedScheduleDate : StaffWeekStart;
             var scheduleEnd = IsDaySchedule ? SelectedScheduleDate : StaffWeekStart.AddDays(6);
             var cancellationToken = HttpContext.RequestAborted;
-            try { ScheduleAbsences = await _context.ShiftWorkerAbsences.AsNoTracking().Where(a => a.ShiftDate >= scheduleStart && a.ShiftDate <= scheduleEnd).ToListAsync(cancellationToken); }
-            catch (SqlException ex) when (ex.Number == 208) { ScheduleAbsences = []; }
+            try { ScheduleAbsences = await _context.ShiftWorkerAbsences.AsNoTracking().Where(a => a.ShiftDate >= scheduleStart && a.ShiftDate <= scheduleEnd).ToListAsync(cancellationToken); AbsenceStorageAvailable = true; }
+            catch (SqlException ex) when (ex.Number is 207 or 208) { ScheduleAbsences = []; AbsenceStorageAvailable = false; }
             var plans = await _context.ShiftProductionPlans.AsNoTracking()
                 .Where(plan => plan.PlanDate >= scheduleStart && plan.PlanDate <= scheduleEnd && ProductionShifts.Contains(plan.Shift))
                 .ToDictionaryAsync(plan => (plan.PlanDate, plan.Shift), cancellationToken);
@@ -514,9 +617,10 @@ namespace BATT_PPMS.Pages.Personnel
             var assignments = await EditableAssignments(day, shift).AsNoTracking().ToListAsync();
             await LoadEditWorkerScheduleAsync(day);
             try {
-                ShiftAbsences = await _context.ShiftWorkerAbsences.AsNoTracking().Where(a => a.ShiftDate == day && a.Shift == shift).ToListAsync();
+                ShiftAbsences = await _context.ShiftWorkerAbsences.AsNoTracking()
+                    .Where(a => a.ShiftDate == day && a.Shift == shift && a.Status == "Approved").ToListAsync();
                 AbsenceStorageAvailable = true;
-            } catch (SqlException ex) when (ex.Number == 208) { AbsenceStorageAvailable = false; }
+            } catch (SqlException ex) when (ex.Number is 207 or 208) { AbsenceStorageAvailable = false; }
             var absentIds = ShiftAbsences.Select(a => a.WorkerId).ToHashSet();
             ShiftWorkers = assignments.Where(a => a.StaffId.HasValue && !absentIds.Contains(a.StaffId.Value))
                 .GroupBy(a => a.StaffId).Select(g => g.First()).ToList();
@@ -559,54 +663,153 @@ namespace BATT_PPMS.Pages.Personnel
             }));
         }
 
-        public async Task<IActionResult> OnPostReportAbsenceAsync(DateOnly day, string? shift, int workerId,
-            DateTime? stoppedAt, string? reason, int? replacementId)
+        public async Task<IActionResult> OnPostSubmitAbsenceRequestAsync(string? selection,
+            DateTime? stoppedAt, string? reason)
         {
-            var check = RequireRole(RoleConstants.Manager);
+            var check = RequireRole(RoleConstants.Staff);
             if (check != null) return check;
-            var message = "Không thể ghi nhận công nhân nghỉ trong ca này.";
-            try {
-                if (shift == null || !ProductionShifts.Contains(shift) || !CanReportAbsenceFor(day, shift) || workerId <= 0)
-                    throw new ProductionFlowException("Chỉ ghi nhận cho ca hôm nay hoặc ca 3 hôm trước còn đang diễn ra.");
-                var start = day.ToDateTime(shift switch { "Ca 1" => new TimeOnly(6, 0), "Ca 2" => new TimeOnly(14, 0), _ => new TimeOnly(22, 0) });
+            var error = "Không thể gửi yêu cầu báo nghỉ.";
+            var parts = selection?.Split('|', 2, StringSplitOptions.TrimEntries);
+            var validSelection = parts is { Length: 2 }
+                && DateOnly.TryParseExact(parts[0], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                && ProductionShifts.Contains(parts[1]);
+            var day = validSelection ? DateOnly.ParseExact(parts![0], "yyyy-MM-dd", CultureInfo.InvariantCulture) : Today;
+            var shift = validSelection ? parts![1] : null;
+            try
+            {
+                if (!validSelection || shift == null || !CanSubmitAbsenceFor(day, shift))
+                    throw new ProductionFlowException("Chỉ báo nghỉ cho ca hôm nay hoặc ca sắp tới đã được phân công.");
+                var start = ShiftStart(day, shift);
                 var end = ProductionFlow.ShiftEnd(day, shift)!.Value;
                 var note = InputValidator.Clean(reason);
                 if (string.IsNullOrWhiteSpace(note) || note.Length > 1000)
-                    throw new ProductionFlowException("Nhập lý do không quá 1.000 ký tự.");
-                if (!stoppedAt.HasValue || stoppedAt < start || stoppedAt >= end || stoppedAt > ProductionFlow.Now)
-                    throw new ProductionFlowException("Thời điểm dừng phải nằm trong ca và không ở tương lai.");
-                if (replacementId == workerId) throw new ProductionFlowException("Người thay thế phải khác công nhân nghỉ.");
-                await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-                if (!await _context.Users.AnyAsync(u => u.UserId == CurrentUserId && u.Status == StatusConstants.Active && u.Role.RoleName == RoleConstants.Manager))
+                    throw new ProductionFlowException("Nhập lý do báo nghỉ, tối đa 1.000 ký tự.");
+                if (!stoppedAt.HasValue || stoppedAt < start || stoppedAt >= end)
+                    throw new ProductionFlowException("Thời điểm dừng phải nằm trong giờ làm của ca đã chọn.");
+                if (!await _context.Users.AnyAsync(user => user.UserId == CurrentUserId
+                    && user.Status == StatusConstants.Active && user.Role.RoleName == RoleConstants.Staff))
                     return RedirectToPage("/Auth/AccessDenied");
-                var original = await EditableAssignments(day, shift).Where(a => a.StaffId == workerId).ToListAsync();
-                if (original.Count == 0) throw new ProductionFlowException("Công nhân không còn được phân công trong ca này.");
-                if (await _context.ShiftWorkerAbsences.AnyAsync(a => a.WorkerId == workerId && a.ShiftDate == day && a.Shift == shift))
-                    throw new ProductionFlowException("Công nhân đã được ghi nhận nghỉ trong ca này.");
-                if (replacementId.HasValue) {
-                    if (!await _context.Users.AnyAsync(u => u.UserId == replacementId && u.Status == StatusConstants.Active && u.Role.RoleName == RoleConstants.Staff))
-                        throw new ProductionFlowException("Người thay thế phải là công nhân đang hoạt động.");
-                    if (await _context.ShiftWorkerAbsences.AnyAsync(a => a.WorkerId == replacementId && a.ShiftDate == day && a.Shift == shift))
-                        throw new ProductionFlowException("Người thay thế đã được ghi nhận không thể làm ca này.");
-                    var existing = await EditableAssignments(day, shift).Where(a => a.StaffId == replacementId).ToListAsync();
-                    foreach (var item in original.GroupBy(a => ProductionAssignmentTasks.MachineName(a.TaskDescription)).Select(g => g.First())) {
-                        if (existing.Any(a => ProductionAssignmentTasks.MachineName(a.TaskDescription) == ProductionAssignmentTasks.MachineName(item.TaskDescription))) continue;
-                        _context.PersonnelAssignments.Add(new PersonnelAssignment { StaffId = replacementId, AssignedBy = CurrentUserId,
-                            AssignmentDate = day, Shift = shift, ShiftPlanDate = item.ShiftPlanDate, ShiftPlanShift = item.ShiftPlanShift,
-                            TaskDescription = item.TaskDescription, Status = "Assigned" });
-                    }
+                if (!await EditableAssignments(day, shift).AnyAsync(assignment => assignment.StaffId == CurrentUserId))
+                    throw new ProductionFlowException("Bạn không được phân công trong ca này.");
+
+                await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+                var existing = await _context.ShiftWorkerAbsences.SingleOrDefaultAsync(request =>
+                    request.WorkerId == CurrentUserId && request.ShiftDate == day && request.Shift == shift);
+                if (existing is { Status: not "Rejected" })
+                    throw new ProductionFlowException(existing.Status == "Pending"
+                        ? "Yêu cầu báo nghỉ này đang chờ quản lý duyệt."
+                        : "Yêu cầu báo nghỉ này đã được duyệt.");
+                if (existing == null)
+                {
+                    existing = new ShiftWorkerAbsence
+                    {
+                        WorkerId = CurrentUserId,
+                        ShiftDate = day,
+                        Shift = shift,
+                        RecordedBy = CurrentUserId
+                    };
+                    _context.ShiftWorkerAbsences.Add(existing);
                 }
-                _context.ShiftWorkerAbsences.Add(new ShiftWorkerAbsence { WorkerId = workerId, ShiftDate = day, Shift = shift,
-                    StoppedAt = stoppedAt.Value, Reason = note, ReplacementId = replacementId, RecordedBy = CurrentUserId, RecordedAt = ProductionFlow.Now });
+                existing.StoppedAt = stoppedAt.Value;
+                existing.Reason = note;
+                existing.ReplacementId = null;
+                existing.RecordedBy = CurrentUserId;
+                existing.RecordedAt = ProductionFlow.Now;
+                existing.Status = "Pending";
+                existing.ReviewedBy = null;
+                existing.ReviewedAt = null;
+                existing.RejectionReason = null;
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
-                SuccessMessage = "Đã ghi nhận công nhân không thể tiếp tục làm việc.";
+                SuccessMessage = "Đã gửi yêu cầu báo nghỉ, đang chờ quản lý duyệt.";
                 return RedirectToPage(new { PlanDate = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ScheduleView = "day" });
-            } catch (ProductionFlowException ex) { message = ex.Message; }
-            catch (SqlException ex) when (ex.Number == 208) { message = "Cần cập nhật cơ sở dữ liệu bằng Add_ShiftWorkerAbsence.sql trước khi sử dụng."; }
-            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { message = "Công nhân đã được ghi nhận nghỉ trong ca này."; }
-            ErrorMessage = message;
+            }
+            catch (ProductionFlowException ex) { error = ex.Message; }
+            catch (SqlException ex) when (ex.Number is 207 or 208) { error = "Cần cập nhật cơ sở dữ liệu bằng Add_StaffAbsenceApproval.sql trước khi báo nghỉ."; }
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { error = "Yêu cầu báo nghỉ này đã được gửi."; }
+            ErrorMessage = error;
             return RedirectToPage(new { PlanDate = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ScheduleView = "day" });
+        }
+
+        public async Task<IActionResult> OnPostReviewAbsenceAsync(int id, string? decision,
+            string? rejectionReason, int? replacementId, DateOnly? returnDate, string? returnShift)
+        {
+            var check = RequireRole(RoleConstants.Manager);
+            if (check != null) return check;
+            var error = "Không thể xử lý yêu cầu báo nghỉ.";
+            try
+            {
+                if (decision is not ("Approved" or "Rejected"))
+                    throw new ProductionFlowException("Chọn duyệt hoặc từ chối yêu cầu.");
+                var note = InputValidator.Clean(rejectionReason);
+                if (decision == "Rejected" && string.IsNullOrWhiteSpace(note))
+                    throw new ProductionFlowException("Nhập lý do khi từ chối yêu cầu.");
+                if (note?.Length > 1000) throw new ProductionFlowException("Lý do từ chối không quá 1.000 ký tự.");
+
+                await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+                if (!await _context.Users.AnyAsync(user => user.UserId == CurrentUserId
+                    && user.Status == StatusConstants.Active && user.Role.RoleName == RoleConstants.Manager))
+                    return RedirectToPage("/Auth/AccessDenied");
+                var request = await _context.ShiftWorkerAbsences.SingleOrDefaultAsync(item => item.Id == id);
+                if (request == null || request.Status != "Pending")
+                    throw new ProductionFlowException("Yêu cầu này đã được người khác xử lý hoặc không còn tồn tại.");
+
+                if (decision == "Approved")
+                {
+                    var original = await EditableAssignments(request.ShiftDate, request.Shift)
+                        .Where(assignment => assignment.StaffId == request.WorkerId).ToListAsync();
+                    if (original.Count == 0) throw new ProductionFlowException("Nhân viên không còn được phân công trong ca này.");
+                    if (replacementId == request.WorkerId)
+                        throw new ProductionFlowException("Người thay thế phải khác nhân viên báo nghỉ.");
+                    if (replacementId.HasValue)
+                    {
+                        if (!await _context.Users.AnyAsync(user => user.UserId == replacementId
+                            && user.Status == StatusConstants.Active && user.Role.RoleName == RoleConstants.Staff))
+                            throw new ProductionFlowException("Người thay thế phải là nhân viên đang hoạt động.");
+                        if (await _context.ShiftWorkerAbsences.AnyAsync(absence => absence.WorkerId == replacementId
+                            && absence.ShiftDate == request.ShiftDate && absence.Shift == request.Shift
+                            && (absence.Status == "Pending" || absence.Status == "Approved")))
+                            throw new ProductionFlowException("Người thay thế đang có yêu cầu nghỉ hoặc đã được duyệt nghỉ trong ca này.");
+                        await EnsureMaxTwoShiftsPerWorkerAsync(request.ShiftDate, [(replacementId.Value, request.Shift)]);
+                        var existing = await EditableAssignments(request.ShiftDate, request.Shift)
+                            .Where(assignment => assignment.StaffId == replacementId).ToListAsync();
+                        foreach (var item in original.GroupBy(assignment => ProductionAssignmentTasks.MachineName(assignment.TaskDescription)).Select(group => group.First()))
+                        {
+                            if (existing.Any(assignment => ProductionAssignmentTasks.MachineName(assignment.TaskDescription)
+                                == ProductionAssignmentTasks.MachineName(item.TaskDescription))) continue;
+                            _context.PersonnelAssignments.Add(new PersonnelAssignment
+                            {
+                                StaffId = replacementId,
+                                AssignedBy = CurrentUserId,
+                                AssignmentDate = request.ShiftDate,
+                                Shift = request.Shift,
+                                ShiftPlanDate = item.ShiftPlanDate,
+                                ShiftPlanShift = item.ShiftPlanShift,
+                                TaskDescription = item.TaskDescription,
+                                Status = "Assigned"
+                            });
+                        }
+                    }
+                    request.ReplacementId = replacementId;
+                    request.RejectionReason = null;
+                }
+                else
+                {
+                    request.RejectionReason = note;
+                    request.ReplacementId = null;
+                }
+                request.Status = decision;
+                request.ReviewedBy = CurrentUserId;
+                request.ReviewedAt = ProductionFlow.Now;
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+                SuccessMessage = decision == "Approved" ? "Đã duyệt yêu cầu báo nghỉ." : "Đã từ chối yêu cầu báo nghỉ.";
+                return RedirectToPage(new { PlanDate = returnDate, ScheduleView = "day", ShiftFilter = returnShift });
+            }
+            catch (ProductionFlowException ex) { error = ex.Message; }
+            catch (SqlException ex) when (ex.Number is 207 or 208) { error = "Cần cập nhật cơ sở dữ liệu bằng Add_StaffAbsenceApproval.sql trước khi duyệt báo nghỉ."; }
+            ErrorMessage = error;
+            return RedirectToPage(new { PlanDate = returnDate, ScheduleView = "day", ShiftFilter = returnShift });
         }
 
         private static IEnumerable<PersonnelAssignment> AssignmentsForStage(IEnumerable<PersonnelAssignment> rows, int stageIndex)
@@ -763,6 +966,9 @@ namespace BATT_PPMS.Pages.Personnel
                 expiredShifts = FindExpiredShifts(NewPlanDate, shiftNames);
                 if (expiredShifts.Length > 0)
                     throw new ProductionFlowException($"{string.Join(", ", expiredShifts)} đã hết giờ, không thể tạo phân công mới.");
+                var proposedWorkerShifts = workingShifts.SelectMany(shift =>
+                    shift.Input.StaffByStage.SelectMany(ids => ids.Select(id => (StaffId: id, Shift: shift.Name))));
+                await EnsureMaxTwoShiftsPerWorkerAsync(NewPlanDate, proposedWorkerShifts);
                 var materialCapacity = await GetPlanMaterialCapacityAsync(NewPlanDate);
                 var requestedMaterialKg = workingShifts.Sum(shift => shift.Input.ExpectedMaterialKg!.Value);
                 if (requestedMaterialKg > materialCapacity)
@@ -860,6 +1066,10 @@ namespace BATT_PPMS.Pages.Personnel
                     .SingleOrDefaultAsync(p => p.PlanDate == day && p.Shift == shift);
                 if (assignments.Count == 0 && projection == null)
                     return PlanEditUnavailable(day, "Ca này chưa có lịch để chỉnh sửa.");
+                var proposedWorkerShifts = input.IsDayOff
+                    ? Enumerable.Empty<(int StaffId, string Shift)>()
+                    : input.StaffByStage.SelectMany(ids => ids.Select(id => (StaffId: id, Shift: shift)));
+                await EnsureMaxTwoShiftsPerWorkerAsync(day, proposedWorkerShifts, shift);
                 var materialCapacity = await GetPlanMaterialCapacityAsync(day, shift);
                 var requestedMaterialKg = input.IsDayOff ? 0m : input.ExpectedMaterialKg!.Value;
                 if (requestedMaterialKg > materialCapacity)

@@ -43,9 +43,61 @@
 .staff-schedule-manager-filters select { min-height: 42px; min-width: 170px; padding: 7px 12px; border: 1px solid var(--schedule-border); border-radius: 9px; background: #fff; color: var(--schedule-ink); }
 .staff-schedule-manager-filters button { flex: none; }
 .staff-schedule-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.staff-schedule-count { display: inline-grid; min-width: 22px; height: 22px; place-items: center; padding: 0 6px; border-radius: 999px; background: #e9f2eb; color: #193f35; font-size: 12px; font-weight: 700; }
 .staff-schedule-edit, .staff-schedule-delete { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #cdded3; border-radius: 6px; background: #f5f8f4; color: #215c49; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.staff-schedule-shift-actions { display: grid; justify-items: start; gap: 7px; margin-top: 7px; }
+.staff-schedule-review { min-height: 28px; padding: 3px 6px; color: #215c49; border-color: #cdded3; background: #f5f8f4; font-size: 12px; white-space: nowrap; }
 .staff-schedule-delete { color: #a55449; border-color: #e6c8c1; background: #fcf4f1; }
 .staff-schedule-absence { color: #805c25; border-color: #e7d6b3; background: #fff9ed; }
+.staff-absence-state { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; }
+.staff-absence-state.is-pending { color: #875d18; }
+.staff-absence-state.is-approved { color: #286344; }
+.staff-absence-state.is-rejected { color: #a33f36; }
+.staff-schedule-error { margin: 0; padding: 12px 16px; border: 1px solid #e5c5bf; border-radius: 10px; background: #fcf0ed; color: #933f36; }
+.staff-absence-dialog { position: fixed; inset: 0; width: min(600px, calc(100vw - 32px)) !important; max-width: calc(100vw - 32px); max-height: min(680px, calc(100dvh - 32px)); margin: auto; padding: 0; overflow-y: auto; border: 1px solid #dce3de; border-radius: 14px; background: #fffefa; color: #243d35; font-family: var(--font); box-shadow: 0 20px 56px rgb(25 63 53 / 18%); }
+.staff-absence-dialog[open] { display: flex; flex-direction: column; }
+.staff-absence-dialog::backdrop { background: rgb(20 46 37 / 52%); }
+.staff-absence-dialog > header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 22px; border-bottom: 1px solid #dce3de; }
+.staff-absence-dialog h2 { margin: 0; color: #243d35; font-family: var(--font); font-size: 21px; font-weight: 650; line-height: 1.4; }
+.staff-absence-dialog > header button { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid #cdded3; border-radius: 8px; background: #fff; color: #315347; cursor: pointer; }
+.staff-absence-dialog [data-staff-absence-content] { min-height: 0; overflow-y: auto; }
+.staff-absence-dialog .staff-absence-request { --schedule-ink: #243d35; --schedule-muted: #52675d; margin: 0; padding: 22px 24px 24px; border: 0; border-radius: 0; background: #fffefa; }
+.staff-absence-shift { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; padding: 12px 15px; border-radius: 9px; background: #e9f2eb; color: #193f35; font-size: 16px; line-height: 1.5; }
+.staff-absence-shift span { color: #577166; }
+.staff-absence-hint { margin: 0 0 18px; color: #52675d; font-size: 14px; line-height: 1.5; }
+.staff-absence-request, .absence-review { --schedule-ink: #243d35; --schedule-muted: #52675d; --schedule-border: #dce3de; margin: 0 0 18px; padding: 20px; border: 1px solid var(--schedule-border); border-radius: 14px; background: #fffefa; color: var(--schedule-ink); }
+.staff-absence-request > header, .absence-review > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.staff-absence-request h2, .absence-review h2 { margin: 0 0 4px; font-size: 22px; }
+.staff-absence-request header p, .absence-review header p { margin: 0; color: var(--schedule-muted); }
+.staff-absence-form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px; margin: 0; }
+.staff-absence-field { display: grid; min-width: 0; gap: 7px; }
+.staff-absence-field label { margin: 0; color: #52675d; font-family: var(--font); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.staff-absence-form select, .staff-absence-form input, .staff-absence-form textarea,
+.absence-review-form select, .absence-review-form input { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid var(--schedule-border); border-radius: 8px; background: #fff; color: var(--schedule-ink); font: inherit; }
+.staff-absence-form input, .staff-absence-form textarea { min-height: 52px; padding: 12px 14px; border: 1px solid #becfc2; border-radius: 8px; background: #fffefa; color: #243d35; font-family: var(--font); font-size: 15px; line-height: 1.5; }
+.staff-absence-form textarea { min-height: 112px; resize: vertical; }
+.staff-absence-submit { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; padding: 11px 20px; border: 1px solid #193f35; border-radius: 8px; background: #193f35; color: #fffefa; font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.4; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.staff-absence-submit:hover { border-color: #123329; background: #123329; }
+.staff-absence-submit:focus-visible, .staff-absence-dialog > header button:focus-visible { outline: 2px solid #b5974f; outline-offset: 2px; }
+.staff-absence-message, .staff-absence-empty, .absence-review-empty { margin: 10px 0; padding: 12px 14px; border-radius: 9px; background: #f1f5f1; }
+.staff-absence-message.is-success { color: #286344; background: #e8f2e9; }
+.staff-absence-message.is-error { color: #933f36; background: #fcf0ed; }
+.absence-review-list { display: grid; gap: 12px; }
+.absence-review-card { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.2fr); gap: 20px; padding: 16px; border: 1px solid var(--schedule-border); border-radius: 10px; background: #fff; }
+.absence-review-summary h3 { margin: 0 0 8px; font-size: 18px; }
+.absence-review-summary h3 small { display: block; color: var(--schedule-muted); font-size: 13px; font-weight: 400; }
+.absence-review-summary p { margin: 6px 0; }
+.absence-review-reason { white-space: pre-wrap; overflow-wrap: anywhere; }
+.absence-review-form { display: grid; gap: 10px; }
+.absence-review-form label { display: grid; gap: 5px; font-weight: 600; }
+.absence-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.absence-review-reject { border-color: #d7aaa2; color: #9b463b; }
+.absence-review-reject:hover { background: #fcf0ed; }
+.manager-absence-dialog { width: min(900px, calc(100vw - 32px)) !important; max-width: calc(100vw - 32px); max-height: min(820px, calc(100dvh - 32px)); }
+.manager-absence-dialog #manager-absence-title { font-size: 20px; }
+.manager-absence-dialog [data-manager-absence-content] { padding: 20px; }
+.manager-absence-dialog .absence-review { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.manager-absence-dialog .absence-review-card[hidden] { display: none; }
 .staff-schedule-confirm { position: fixed; inset: 0; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-y: auto; border: 1px solid var(--schedule-border, #dce3de); border-radius: 14px; color: #243d35; }
 .staff-schedule-confirm::backdrop { background: rgb(20 46 37 / 52%); }
 .staff-schedule-confirm h2 { margin: 0 0 14px; font-size: 21px; }
@@ -314,4 +366,13 @@
 @media (max-width: 520px) {
     .staff-schedule-guide-columns { grid-template-columns: 1fr; }
     .staff-schedule-table .staff-schedule-shift { width: 105px; }
+}
+
+@media (max-width: 760px) {
+    .absence-review-card { grid-template-columns: 1fr; }
+    .staff-absence-dialog { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+    .manager-absence-dialog { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+    .manager-absence-dialog [data-manager-absence-content] { padding: 14px; }
+    .staff-absence-dialog .staff-absence-request { padding: 18px 16px 20px; }
+    .staff-absence-dialog > header { padding: 14px 16px; }
 }

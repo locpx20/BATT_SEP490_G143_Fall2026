@@ -24,6 +24,10 @@
 @section Scripts {
     @if (Model.CanCreatePlan) {
         <script src="~/js/production-plan.js" asp-append-version="true"></script>
+        <script src="~/js/manager-absence.js" asp-append-version="true"></script>
+    }
+    @if (Model.IsStaffView) {
+        <script src="~/js/staff-absence.js" asp-append-version="true"></script>
     }
     @if (Model.IsStaffView || Model.IsOwnerView || Model.IsWarehouseView || (Model.CanCreatePlan && !Model.IsEditingPlan)) {
         <script>
@@ -99,14 +103,16 @@
             </header>
             <div data-edit-dialog-content><p class="labor-message" role="status">Đang tải phiếu chỉnh sửa...</p></div>
         </dialog>
-        <dialog class="labor-create-dialog labor-absence-dialog" id="labor-absence-dialog" aria-labelledby="labor-absence-title">
-            <header class="labor-dialog-head">
-                <h2 id="labor-absence-title"><i class="bi bi-person-dash" aria-hidden="true"></i> Báo nghỉ giữa ca</h2>
-                <button class="labor-dialog-close" type="button" aria-label="Đóng" data-absence-dialog-close><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-            </header>
-            <div data-absence-dialog-content><p class="labor-message" role="status">Đang tải thông tin ca...</p></div>
-        </dialog>
         </div>
+    }
+    @if (Model.IsStaffView) {
+        <dialog class="staff-absence-dialog" id="staff-absence-dialog" aria-labelledby="staff-absence-dialog-title">
+            <header>
+                <h2 id="staff-absence-dialog-title"><i class="bi bi-person-dash" aria-hidden="true"></i> Báo Nghỉ</h2>
+                <button type="button" aria-label="Đóng" data-close-staff-absence><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </header>
+            <div data-staff-absence-content><p>Chọn ca trên lịch để báo nghỉ.</p></div>
+        </dialog>
     }
     return;
 }

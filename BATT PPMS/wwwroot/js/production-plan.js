@@ -180,6 +180,7 @@
         shift.querySelector('[data-plan-mode]').addEventListener('change', () => {
             updateShift(shift);
             refreshMaterialLimits();
+            updateWorkerWarnings();
         });
         const material = shift.querySelector('[data-plan-material]');
         const finished = shift.querySelector('[data-plan-finished]');
@@ -226,6 +227,21 @@
                 const messages = new Set();
                 const relevant = workerSchedule.filter(row => String(row.staffId) === input.value);
                 const sameDay = relevant.filter(row => row.date === date.value);
+                const workerShifts = new Set(sameDay
+                    .filter(row => !form.dataset.editShift || row.shift !== form.dataset.editShift)
+                    .map(row => row.shift));
+                const selectedWorkerInputs = chosen.filter(other => other.value === input.value);
+                selectedWorkerInputs
+                    .filter(other => other !== input && other.closest('[data-plan-shift]').dataset.planShift !== shift)
+                    .forEach(other => workerShifts.add(other.closest('[data-plan-shift]').dataset.planShift));
+                const option = input.closest('.plan-staff-option');
+                const alreadyInThisShift = sameDay.some(row => row.shift === shift)
+                    || selectedWorkerInputs.some(other => other !== input
+                        && other.closest('[data-plan-shift]').dataset.planShift === shift);
+                const maxShiftsReached = workerShifts.size >= 2 && !alreadyInThisShift;
+                input.disabled = maxShiftsReached;
+                option.classList.toggle('is-shift-limit', maxShiftsReached);
+                if (maxShiftsReached) messages.add('Đã đủ 2 ca trong ngày, không thể chọn thêm ca này.');
                 const assignedElsewhere = sameDay.filter(row => row.shift !== shift
                     || row.stage?.toLocaleLowerCase('vi') !== stage?.toLocaleLowerCase('vi'));
                 if (assignedElsewhere.length) {
@@ -242,7 +258,7 @@
                     messages.add('Đã phân công ca 3 ngày trước, kết thúc lúc 06:00');
                 if (shift === 'Ca 3' && relevant.some(row => row.date > date.value && row.shift === 'Ca 1'))
                     messages.add('Đã phân công ca 1 ngày sau, bắt đầu lúc 06:00');
-                const selectedElsewhere = chosen.filter(other => other.value === input.value && other !== input);
+                const selectedElsewhere = selectedWorkerInputs.filter(other => other !== input);
                 if (selectedElsewhere.length) {
                     const details = [...new Set(selectedElsewhere.map(other => {
                         const selectedShift = other.closest('[data-plan-shift]').dataset.planShift;
@@ -308,7 +324,16 @@
     }
     pickers.forEach(picker => {
         refresh(picker);
-        picker.addEventListener('change', () => { refresh(picker); updateWorkerWarnings(); });
+        picker.addEventListener('change', event => {
+            const changed = event.target;
+            updateWorkerWarnings();
+            if (changed.matches('input[type="checkbox"]') && changed.checked && changed.disabled) {
+                changed.checked = false;
+                refresh(picker);
+            }
+            refresh(picker);
+            updateWorkerWarnings();
+        });
         picker.querySelectorAll('input').forEach(input => input.addEventListener('invalid', () => { picker.open = true; }));
     });
     document.addEventListener('click', event => pickers.forEach(picker => { if (!picker.contains(event.target)) picker.open = false; }));
@@ -356,32 +381,6 @@
     let editTrigger = null;
     editDialog.querySelector('[data-edit-dialog-close]').addEventListener('click', () => editDialog.close());
     editDialog.addEventListener('close', () => editTrigger?.focus({ preventScroll: true }));
-
-    const absenceDialog = document.getElementById('labor-absence-dialog');
-    if (absenceDialog) {
-        const content = absenceDialog.querySelector('[data-absence-dialog-content]');
-        let absenceTrigger;
-        absenceDialog.querySelector('[data-absence-dialog-close]').addEventListener('click', () => absenceDialog.close());
-        absenceDialog.addEventListener('close', () => absenceTrigger?.focus({ preventScroll: true }));
-        document.addEventListener('click', async event => {
-            const link = event.target.closest('a[data-open-absence]');
-            if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            absenceTrigger = link;
-            content.textContent = 'Đang tải thông tin ca...';
-            absenceDialog.showModal();
-            try {
-                const response = await fetch(link.href, { cache: 'no-store' });
-                if (!response.ok || response.redirected) throw new Error();
-                content.innerHTML = await response.text();
-                window.BattSelect?.init(content);
-                content.querySelector('[data-absence-cancel]')?.addEventListener('click', () => absenceDialog.close());
-                content.querySelector('select[name="workerId"]')?.focus();
-            } catch {
-                content.textContent = 'Không tải được thông tin ca. Vui lòng thử lại.';
-            }
-        });
-    }
 
     function showEditMessage(message) {
         const paragraph = document.createElement('p');

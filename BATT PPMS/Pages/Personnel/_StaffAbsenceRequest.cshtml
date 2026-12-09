@@ -8,11 +8,15 @@
         <div class="staff-absence-shift"><i class="bi bi-calendar3" aria-hidden="true"></i>
             <strong>@Model.AbsenceShift</strong><span>@Model.AbsenceDate?.ToString("dd/MM/yyyy")</span>
         </div>
+        <div class="staff-absence-context">
+            <span><strong>Nhân viên:</strong> @Model.AbsenceWorkerName</span>
+            <span><strong>Công đoạn được phân công:</strong> @(string.IsNullOrWhiteSpace(Model.AbsenceAssignedStages) ? "Chưa ghi nhận" : Model.AbsenceAssignedStages)</span>
+        </div>
         <p class="staff-absence-hint">Yêu cầu sẽ được gửi đến quản lý để duyệt.</p>
         <form method="post" asp-page-handler="SubmitAbsenceRequest" class="staff-absence-form">
             <input type="hidden" name="selection" value="@selection" />
             <div class="staff-absence-field">
-                <label for="staff-absence-stopped-at">Thời điểm dừng làm</label>
+                <label for="staff-absence-stopped-at">Thời điểm nghỉ của ca</label>
                 <input id="staff-absence-stopped-at" type="datetime-local" name="stoppedAt" required
                        value="@Model.StaffAbsenceDefaultStoppedAt" min="@Model.StaffAbsenceShiftStartAt" max="@Model.StaffAbsenceShiftEndAt" />
             </div>

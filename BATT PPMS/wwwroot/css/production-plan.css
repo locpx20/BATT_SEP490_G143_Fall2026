@@ -8,6 +8,7 @@
 .labor-context-card h3 i { margin-right: 5px; }
 .labor-context-stock { margin: 16px 0 4px; color: #193f35; font-size: 25px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .labor-context-stock-note { color: #64796b; font-size: 12px; }
+.labor-material-availability { display: block; margin-top: 6px; color: #64796b; font-size: 12px; line-height: 1.4; }
 .labor-context-list { display: grid; max-height: 220px; overflow-y: auto; padding: 0; margin: 0; list-style: none; }
 .labor-context-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #ebf0e9; font-size: 14px; }
 .labor-context-list li > div { min-width: 0; overflow-wrap: anywhere; }
@@ -199,7 +200,8 @@
 .labor-form [data-plan-lookup-error][hidden],
 .labor-form [data-worker-schedule-error][hidden] { display: none; }
 .labor-form-quantities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.labor-form-quantities > div { display: flex; flex-direction: column; justify-content: flex-end; }
+.labor-form-quantities { align-items: start; }
+.labor-form-quantities > div { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
 .labor-form-stages { border-block: 1px solid var(--border); }
 .labor-stage-row { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; gap: 12px; padding: 9px 0; }
 .labor-stage-row + .labor-stage-row { border-top: 1px solid var(--border); }

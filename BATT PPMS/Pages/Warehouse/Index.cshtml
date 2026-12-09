@@ -761,7 +761,7 @@
                             <header>
                                 <div>
                                     <h3><span><i class="bi bi-clock" aria-hidden="true"></i> @(string.IsNullOrWhiteSpace(a.Shift) ? "Chưa ghi nhận ca" : a.Shift)</span> · <span><i class="bi bi-calendar3" aria-hidden="true"></i> Ngày @a.AssignmentDate.ToString("dd/MM/yyyy")</span></h3>
-                                    <p>@a.TaskDescription</p>
+                                    <p>@BATT_PPMS.Helpers.ProductionAssignmentTasks.MachineName(a.TaskDescription)</p>
                                 </div>
                             </header>
                             <div class="closeout-facts">

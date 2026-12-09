@@ -107,6 +107,7 @@
                         <div>
                             <label asp-for="ShiftInputs[i].ExpectedMaterialKg">Nguyên liệu tiêu thụ dự kiến cho 1 ca (kg)</label>
                             <input asp-for="ShiftInputs[i].ExpectedMaterialKg" type="number" inputmode="decimal" data-positive-decimal min="0.01" max="9999999999.99" step="0.01" data-plan-quantity data-plan-material />
+                            <small class="labor-material-availability" data-plan-available>Khả dụng sau dự kiến các ca trước: — kg</small>
                         </div>
                         <div>
                             <label asp-for="ShiftInputs[i].ExpectedFinishedKg">Thành phẩm dự kiến (kg)</label>

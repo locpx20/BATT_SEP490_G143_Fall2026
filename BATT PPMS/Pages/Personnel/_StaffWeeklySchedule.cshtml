@@ -21,10 +21,10 @@
         <strong aria-current="page">@(Model.IsStaffView || Model.IsWarehouseView ? "Lịch sản xuất" : "Phân công công việc")</strong>
     </nav>
 
-    @if (Model.IsStaffView && !string.IsNullOrWhiteSpace(Model.SuccessMessage)) {
+    @if ((Model.IsStaffView || Model.IsWarehouseView) && !string.IsNullOrWhiteSpace(Model.SuccessMessage)) {
         <p class="staff-schedule-notice" role="status">@Model.SuccessMessage</p>
     }
-    @if (Model.IsStaffView && !string.IsNullOrWhiteSpace(Model.ErrorMessage)) {
+    @if ((Model.IsStaffView || Model.IsWarehouseView) && !string.IsNullOrWhiteSpace(Model.ErrorMessage)) {
         <p class="staff-schedule-error" role="alert">@Model.ErrorMessage</p>
     }
 
@@ -37,9 +37,14 @@
     @if (Model.CanCreatePlan) {
         <div class="staff-schedule-manager-head">
             <h1>Phân công công việc</h1>
-            <button class="labor-button labor-primary labor-create-button" type="button" aria-haspopup="dialog" aria-controls="labor-create-dialog" data-plan-open>
-                <i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phân công công việc
-            </button>
+            <div class="staff-schedule-manager-actions">
+                <button class="labor-button staff-schedule-review-all" type="button" aria-haspopup="dialog" aria-controls="manager-absence-dialog" data-open-manager-absence>
+                    <i class="bi bi-person-check" aria-hidden="true"></i> Duyệt báo nghỉ <span class="staff-schedule-count">@Model.PendingAbsenceRequests.Count</span>
+                </button>
+                <button class="labor-button labor-primary labor-create-button" type="button" aria-haspopup="dialog" aria-controls="labor-create-dialog" data-plan-open>
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phân công công việc
+                </button>
+            </div>
         </div>
         @if (!string.IsNullOrEmpty(Model.SuccessMessage)) {
             <p class="labor-message labor-update-notice" role="status" data-labor-update-notice>Đã có cập nhật mới ngày @((Model.DisplayDate ?? Model.Today).ToString("dd/MM/yyyy"))</p>
@@ -54,6 +59,13 @@
                 <nav class="staff-schedule-views" aria-label="Chế độ xem lịch">
                     <a class="staff-schedule-view @(Model.IsDaySchedule ? "is-active" : null)" data-general-schedule-view asp-page="./Index" asp-route-ScheduleView="day" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(Model.IsDaySchedule ? "page" : null)">Theo ngày</a>
                     <a class="staff-schedule-view @(!Model.IsDaySchedule ? "is-active" : null)" data-general-schedule-view asp-page="./Index" asp-route-ScheduleView="week" asp-route-Week="@PersonnelIndexModel.FormatWeek(selectedDay)" asp-route-PlanDate="@selectedDayValue" asp-route-ShiftFilter="@Model.ShiftFilter" asp-route-StatusFilter="@Model.StatusFilter" aria-current="@(!Model.IsDaySchedule ? "page" : null)">Theo tuần</a>
+                    @if (Model.IsWarehouseView) {
+                        var warehouseReturnUrl = $"/Personnel/Index?ScheduleView={(Model.IsDaySchedule ? "day" : "week")}&PlanDate={selectedDayValue}";
+                        <a class="staff-schedule-view staff-schedule-report-absence" asp-page="/Personnel/Absence"
+                           asp-route-day="@selectedDayValue" asp-route-shift="@Model.ShiftFilter" asp-route-returnUrl="@warehouseReturnUrl">
+                            <i class="bi bi-person-dash" aria-hidden="true"></i> Báo Nghỉ
+                        </a>
+                    }
                 </nav>
             @if (Model.IsStaffView) {
                 <button type="button" class="staff-schedule-personal-toggle" data-personal-schedule-toggle aria-pressed="false" aria-controls="personal-schedule">
@@ -188,7 +200,16 @@
                                                                         @if (Model.ScheduleAbsences.FirstOrDefault(a => a.WorkerId == assignment.StaffId && a.ShiftDate == day && a.Shift == shift) is { } absence) {
                                                                             @if (absence.Status == "Pending") { <span class="staff-absence-state is-pending"> · Báo nghỉ đang chờ quản lý duyệt (@absence.StoppedAt.ToString("HH:mm"))</span> }
                                                                             else if (absence.Status == "Rejected") { <span class="staff-absence-state is-rejected"> · Báo nghỉ bị từ chối: @absence.RejectionReason</span> }
+                                                                            else if (absence.Status == "Cancelled") { <span class="staff-absence-state is-rejected"> · Báo nghỉ đã được hủy</span> }
                                                                             else { <span class="staff-absence-state is-approved"> · Đã duyệt nghỉ lúc @absence.StoppedAt.ToString("HH:mm")</span> }
+                                                                            @if (Model.IsStaffView && assignment.StaffId == Model.StaffWorkerId && (absence.Status == "Pending" || absence.Status == "Approved")) {
+                                                                                <form method="post" asp-page="/Personnel/Absence" asp-page-handler="Cancel" class="staff-absence-cancel-form">
+                                                                                    <input type="hidden" name="shiftDate" value="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                                                                                    <input type="hidden" name="shift" value="@shift" />
+                                                                                    <input type="hidden" name="returnUrl" value="@Url.Page("./Index", new { PlanDate = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ScheduleView = "day" })" />
+                                                                                    <button class="staff-absence-cancel" type="submit"><i class="bi bi-x-circle" aria-hidden="true"></i> Hủy báo nghỉ</button>
+                                                                                </form>
+                                                                            }
                                                                         }
                                                                         @if (Model.IsStaffView && assignment.StaffId == Model.StaffWorkerId) {
                                                                             <span class="staff-schedule-self">Bạn</span>
@@ -200,9 +221,6 @@
                                                     }
                                                 </ul>
                                             }
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(cell.Plan?.Note)) {
-                                            <p class="staff-schedule-note">@cell.Plan.Note</p>
                                         }
                                         @if (Model.CanCreatePlan && Model.CanReportAbsenceFor(day, shift) && cell.Status != "Cancelled") {
                                             <div class="staff-schedule-actions">
@@ -222,17 +240,6 @@
                                             </div>
                                         }
                                     }
-                                    @if (Model.CanCreatePlan && cell is not null
-                                        && cell.Assignments.Any(assignment => assignment.Status != "Cancelled")
-                                        && Model.PendingAbsenceRequests.Any(request => request.Request.ShiftDate == day && request.Request.Shift == shift)) {
-                                        <div class="staff-schedule-actions staff-schedule-shift-actions">
-                                            <button class="staff-schedule-edit staff-schedule-review" type="button"
-                                                    data-open-manager-absence data-absence-date="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-absence-shift="@shift"
-                                                    aria-haspopup="dialog" aria-controls="manager-absence-dialog">
-                                                <i class="bi bi-person-check" aria-hidden="true"></i> Duyệt báo nghỉ
-                                            </button>
-                                        </div>
-                                    }
                                 </td>
                             }
                         </tr>
@@ -241,7 +248,7 @@
             </table>
         </div>
     </section>
-    @if (Model.CanCreatePlan && Model.PendingAbsenceRequests.Count > 0) {
+    @if (Model.CanCreatePlan) {
         <dialog class="staff-absence-dialog manager-absence-dialog" id="manager-absence-dialog" aria-labelledby="manager-absence-title">
             <header>
                 <h2 id="manager-absence-title"><i class="bi bi-person-check" aria-hidden="true"></i> Duyệt báo nghỉ</h2>
@@ -279,7 +286,16 @@
                                     @if (absence is not null) {
                                         @if (absence.Status == "Pending") { <span class="staff-absence-state is-pending">Báo nghỉ đang chờ duyệt (@absence.StoppedAt.ToString("HH:mm"))</span> }
                                         else if (absence.Status == "Rejected") { <span class="staff-absence-state is-rejected">Báo nghỉ bị từ chối: @absence.RejectionReason</span> }
+                                        else if (absence.Status == "Cancelled") { <span class="staff-absence-state is-rejected">Báo nghỉ đã được hủy</span> }
                                         else { <span class="staff-absence-state is-approved">Đã duyệt báo nghỉ (@absence.StoppedAt.ToString("HH:mm"))</span> }
+                                        @if (absence.Status == "Pending" || absence.Status == "Approved") {
+                                            <form method="post" asp-page="/Personnel/Absence" asp-page-handler="Cancel" class="staff-absence-cancel-form">
+                                                <input type="hidden" name="shiftDate" value="@day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                                                <input type="hidden" name="shift" value="@shift" />
+                                                <input type="hidden" name="returnUrl" value="@Url.Page("./Index", new { PlanDate = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ScheduleView = "day" })" />
+                                                <button class="staff-absence-cancel" type="submit"><i class="bi bi-x-circle" aria-hidden="true"></i> Hủy báo nghỉ</button>
+                                            </form>
+                                        }
                                     }
                                 </td>
                             </tr>
@@ -304,5 +320,15 @@
                 <button type="submit" class="labor-button staff-schedule-confirm-delete">Xóa phân công</button>
             </div>
         </form>
+    </dialog>
+}
+@if (Model.CanCreatePlan && !string.IsNullOrWhiteSpace(Model.DeleteErrorMessage)) {
+    <dialog id="staff-schedule-delete-result-dialog" class="staff-schedule-confirm staff-schedule-result-dialog" aria-labelledby="staff-schedule-delete-result-title">
+        <div class="staff-schedule-result-icon" aria-hidden="true"><i class="bi bi-exclamation-circle"></i></div>
+        <h2 id="staff-schedule-delete-result-title">Không thể xóa phân công</h2>
+        <p>@Model.DeleteErrorMessage</p>
+        <div class="staff-schedule-confirm-actions">
+            <button type="button" class="labor-button labor-primary" data-delete-result-close>Đóng</button>
+        </div>
     </dialog>
 }

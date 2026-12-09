@@ -7,17 +7,18 @@
     @if (!Model.AbsenceStorageAvailable) {
         <p class="labor-message labor-message-error">Cần chạy file <strong>Database/Add_StaffAbsenceApproval.sql</strong> trên cơ sở dữ liệu trước khi duyệt.</p>
     } else if (Model.PendingAbsenceRequests.Count == 0) {
-        <p class="absence-review-empty" data-manager-absence-empty hidden>Ca này hiện chưa có yêu cầu báo nghỉ đang chờ duyệt.</p>
+        <p class="absence-review-empty">Hiện chưa có yêu cầu báo nghỉ nào đang chờ duyệt.</p>
     } else {
-        <p class="absence-review-empty" data-manager-absence-empty hidden>Ca này hiện chưa có yêu cầu báo nghỉ đang chờ duyệt.</p>
         <div class="absence-review-list">
             @foreach (var row in Model.PendingAbsenceRequests) {
                 var request = row.Request;
-                <article class="absence-review-card" data-manager-absence-card data-absence-date="@request.ShiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-absence-shift="@request.Shift" hidden>
+                <article class="absence-review-card">
                     <div class="absence-review-summary">
                         <h3>@row.WorkerName <small>@row.Username</small></h3>
-                        <p><strong>@request.Shift</strong> · @request.ShiftDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"))</p>
-                        <p>Thời điểm dừng: <time datetime="@request.StoppedAt.ToString("O", CultureInfo.InvariantCulture)">@request.StoppedAt.ToString("HH:mm dd/MM/yyyy")</time></p>
+                        <p><strong>Ngày @request.ShiftDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN")) · @request.Shift</strong></p>
+                        <p>Bộ phận: <strong>@(row.WorkerRole switch { "Staff" => "Sản xuất", "Warehouse Staff" => "Kho", "QC Staff" => "QC", "Maintenance Staff" => "Bảo trì", "Purchasing Staff" => "Thu mua", _ => row.WorkerRole })</strong></p>
+                        @if (!string.IsNullOrWhiteSpace(row.AssignedStages)) { <p>Công đoạn được phân công: <strong>@row.AssignedStages</strong></p> }
+                        <p>Thời điểm nghỉ của ca: <time datetime="@request.StoppedAt.ToString("O", CultureInfo.InvariantCulture)">@request.StoppedAt.ToString("HH:mm dd/MM/yyyy")</time></p>
                         <p class="absence-review-reason">@request.Reason</p>
                     </div>
                     <form method="post" asp-page-handler="ReviewAbsence" class="absence-review-form">
@@ -27,14 +28,15 @@
                         <label>Người thay thế (không bắt buộc)
                             <select name="replacementId">
                                 <option value="">Không phân công người thay thế</option>
-                                @foreach (var worker in Model.AvailableStaff.Where(worker => worker.UserId != request.WorkerId
-                                    && worker.Status == StatusConstants.Active && worker.Role.RoleName == RoleConstants.Staff)) {
+                                @foreach (var worker in Model.AbsenceReplacementCandidates.Where(worker => worker.UserId != request.WorkerId
+                                    && worker.Status == StatusConstants.Active && worker.Role.RoleName == row.WorkerRole)) {
                                     <option value="@worker.UserId">@worker.FullName</option>
                                 }
                             </select>
                         </label>
                         <label>Lý do từ chối (bắt buộc khi từ chối)
-                            <input type="text" name="rejectionReason" maxlength="1000" placeholder="Nhập lý do để nhân viên biết" />
+                            <input type="text" name="rejectionReason" maxlength="1000" placeholder="Nhập lý do để nhân viên biết" aria-describedby="absence-rejection-error-@request.Id" />
+                            <small class="absence-review-field-error" id="absence-rejection-error-@request.Id" data-rejection-error hidden role="alert">Vui lòng nhập lý do trước khi từ chối yêu cầu.</small>
                         </label>
                         <div class="absence-review-actions">
                             <button class="labor-button labor-primary" type="submit" name="decision" value="Approved">

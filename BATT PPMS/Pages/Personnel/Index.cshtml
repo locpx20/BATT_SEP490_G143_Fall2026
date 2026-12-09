@@ -80,6 +80,9 @@
                 deleteDialog.showModal();
             }));
             deleteDialog?.querySelector('[data-delete-cancel]').addEventListener('click', () => deleteDialog.close());
+            const deleteResultDialog = document.getElementById('staff-schedule-delete-result-dialog');
+            if (deleteResultDialog) deleteResultDialog.showModal();
+            deleteResultDialog?.querySelector('[data-delete-result-close]').addEventListener('click', () => deleteResultDialog.close());
         </script>
     }
 }
@@ -244,7 +247,7 @@
                         @foreach (var stage in PersonnelIndexModel.GetStageGroupsForPlan(plan)) {
                             var assigners = stage.Assignments.Select(a => a.AssignedByNavigation?.FullName).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().ToList();
                             <tr>
-                                <th scope="row">@stage.TaskDescription</th>
+                                <th scope="row">@BATT_PPMS.Helpers.ProductionAssignmentTasks.MachineName(stage.TaskDescription)</th>
                                 <td><ul>@foreach (var worker in stage.Assignments) {
                                     <li>@(worker.Staff?.FullName ?? "Tài khoản đã xóa")</li>
                                 }</ul></td>
@@ -254,10 +257,9 @@
                     </tbody>
                 </table>
                 }
-                @if (!isDayOff || !string.IsNullOrWhiteSpace(projection?.Note)) {
+                @if (!isDayOff) {
                     <footer class="labor-shift-foot">
-                        @if (!isDayOff) { <span>@string.Join(", ", plan.Codes)</span> }
-                        @if (!string.IsNullOrWhiteSpace(projection?.Note)) { <p>@projection.Note</p> }
+                        <span>@string.Join(", ", plan.Codes)</span>
                     </footer>
                 }
             </section>

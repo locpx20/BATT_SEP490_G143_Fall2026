@@ -1,0 +1,149 @@
+@page
+@model BATT_PPMS.Pages.Personnel.AbsenceModel
+@using BATT_PPMS.Pages.Personnel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Báo nghỉ";
+    ViewData["ActivePage"] = "Absence";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/staff-weekly-schedule.css" asp-append-version="true" />
+}
+
+<div class="staff-schedule absence-page">
+    <nav class="staff-schedule-breadcrumb" aria-label="Đường dẫn">
+        <a asp-page="/Dashboard/Index"><i class="bi bi-house-door" aria-hidden="true"></i> Trang chủ</a>
+        <span aria-hidden="true">/</span>
+        <strong aria-current="page">Báo nghỉ</strong>
+    </nav>
+    <section class="staff-schedule-card absence-page-card">
+        <header>
+            <h1><i class="bi bi-person-dash" aria-hidden="true"></i> Báo nghỉ</h1>
+            <p class="staff-absence-message absence-request-status" data-absence-request-status role="status" hidden="@string.IsNullOrWhiteSpace(Model.CurrentRequestStatusText)">
+                @Model.CurrentRequestStatusText
+                @if (!string.IsNullOrWhiteSpace(Model.CurrentRequestRejectionReason)) { <span> · Lý do: @Model.CurrentRequestRejectionReason</span> }
+            </p>
+        </header>
+        @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage)) { <p class="staff-schedule-notice" role="status">@Model.SuccessMessage</p> }
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <p class="staff-schedule-error" role="alert">@Model.ErrorMessage</p> }
+        <form id="absence-submit-form" method="post" asp-page-handler="Submit" class="absence-page-form" data-absence-status-url="@Url.Page("./Absence", "Status")">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div class="staff-absence-context">
+                <span><strong>Nhân viên:</strong> @Model.WorkerName</span>
+                <span><strong>Bộ phận:</strong> @Model.RoleLabel</span>
+            </div>
+            <div class="absence-page-grid">
+                <label asp-for="ShiftDate">Ngày làm việc
+                    <input asp-for="ShiftDate" type="date" required />
+                </label>
+                <label asp-for="Shift">Ca làm việc
+                    <select asp-for="Shift" required>
+                        @foreach (var shift in IndexModel.ProductionShifts) {
+                            var start = shift == "Ca 1" ? "06:00" : shift == "Ca 2" ? "14:00" : "22:00";
+                            var end = shift == "Ca 1" ? "14:00" : shift == "Ca 2" ? "22:00" : "06:00";
+                            <option value="@shift" data-shift-start="@start" data-shift-end="@end">@shift (@IndexModel.ShiftHours(shift))</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <label for="absence-stopped-at">Thời điểm nghỉ của ca
+                <input id="absence-stopped-at" asp-for="StoppedAt" asp-format="{0:yyyy-MM-ddTHH:mm}" type="datetime-local" min="@Model.ShiftStartValue" max="@Model.ShiftEndValue" required />
+                <small class="absence-shift-time-hint" data-absence-shift-time></small>
+            </label>
+            <label asp-for="Reason">Lý do
+                <textarea asp-for="Reason" rows="4" maxlength="1000" placeholder="Nhập lý do báo nghỉ" required></textarea>
+            </label>
+        </form>
+        <form id="absence-cancel-form" method="post" asp-page-handler="Cancel" hidden>
+            <input type="hidden" name="shiftDate" value="@Model.ShiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+            <input type="hidden" name="shift" value="@Model.Shift" />
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        </form>
+        <div class="absence-page-actions">
+            @if (!string.IsNullOrWhiteSpace(Model.ReturnUrl) && Url.IsLocalUrl(Model.ReturnUrl)) {
+                <a class="staff-schedule-link" href="@Model.ReturnUrl">Quay lại</a>
+            }
+            <button class="staff-absence-submit" type="submit" form="absence-submit-form" disabled="@Model.HasSubmittedCurrentRequest"><i class="bi bi-send" aria-hidden="true"></i> @(Model.HasSubmittedCurrentRequest ? "Đã gửi báo nghỉ" : "Gửi báo nghỉ")</button>
+            <button class="staff-absence-cancel" type="submit" form="absence-cancel-form" hidden="@(!Model.HasCancellableCurrentRequest)"><i class="bi bi-x-circle" aria-hidden="true"></i> Hủy báo nghỉ</button>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const date = document.getElementById('ShiftDate');
+            const shift = document.getElementById('Shift');
+            const stoppedAt = document.getElementById('absence-stopped-at');
+            const form = document.querySelector('.absence-page-form');
+            const status = document.querySelector('[data-absence-request-status]');
+            const submit = document.querySelector('button[form="absence-submit-form"]');
+            const cancelForm = document.getElementById('absence-cancel-form');
+            const cancelButton = document.querySelector('.staff-absence-cancel');
+            const shiftTimeHint = form?.querySelector('[data-absence-shift-time]');
+            const updateBounds = (resetToShiftStart = false) => {
+                const selected = shift?.selectedOptions[0];
+                if (!date?.value || !selected || !stoppedAt) return;
+                const start = `${date.value}T${selected.dataset.shiftStart}`;
+                let end = `${date.value}T${selected.dataset.shiftEnd}`;
+                if (selected.value === 'Ca 3') {
+                    const nextDay = new Date(`${date.value}T00:00:00`);
+                    nextDay.setDate(nextDay.getDate() + 1);
+                    end = `${nextDay.getFullYear()}-${String(nextDay.getMonth() + 1).padStart(2, '0')}-${String(nextDay.getDate()).padStart(2, '0')}T06:00`;
+                }
+                const endDate = new Date(end);
+                endDate.setMinutes(endDate.getMinutes() - 1);
+                const max = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}T${String(endDate.getHours()).padStart(2, '0')}:${String(endDate.getMinutes()).padStart(2, '0')}`;
+                stoppedAt.min = start;
+                stoppedAt.max = max;
+                if (stoppedAt.value.length > 16) stoppedAt.value = stoppedAt.value.slice(0, 16);
+                if (resetToShiftStart || !stoppedAt.value || stoppedAt.value < start || stoppedAt.value > max) stoppedAt.value = start;
+                if (shiftTimeHint) shiftTimeHint.textContent = `${selected.value}: thời điểm dừng phải nằm trong khung ${selected.dataset.shiftStart}–${selected.dataset.shiftEnd}${selected.value === 'Ca 3' ? ' ngày hôm sau' : ''}.`;
+            };
+            date?.addEventListener('change', () => updateBounds(true));
+            shift?.addEventListener('change', () => updateBounds(true));
+            updateBounds(true);
+
+            let statusRequest;
+            const loadRequestStatus = async () => {
+                if (!form?.dataset.absenceStatusUrl || !date?.value || !shift?.value || !status || !submit) return;
+                statusRequest?.abort();
+                const request = new AbortController();
+                statusRequest = request;
+                status.textContent = 'Đang kiểm tra trạng thái báo nghỉ…';
+                status.hidden = false;
+                submit.disabled = true;
+                if (cancelButton) cancelButton.hidden = true;
+                try {
+                    const url = new URL(form.dataset.absenceStatusUrl, location.href);
+                    url.searchParams.set('day', date.value);
+                    url.searchParams.set('shift', shift.value);
+                    const response = await fetch(url, { cache: 'no-store', signal: request.signal });
+                    if (!response.ok || response.redirected) throw new Error();
+                    const data = await response.json();
+                    status.textContent = data.statusText || '';
+                    if (data.rejectionReason) status.textContent += ` · Lý do: ${data.rejectionReason}`;
+                    status.hidden = false;
+                    submit.disabled = Boolean(data.locked);
+                    if (cancelForm?.querySelector('[name="shiftDate"]')) cancelForm.querySelector('[name="shiftDate"]').value = date.value;
+                    if (cancelForm?.querySelector('[name="shift"]')) cancelForm.querySelector('[name="shift"]').value = shift.value;
+                    if (cancelForm?.querySelector('[name="returnUrl"]')) cancelForm.querySelector('[name="returnUrl"]').value = document.querySelector('input[name="ReturnUrl"]')?.value || '';
+                    if (cancelButton) cancelButton.hidden = !data.canCancel;
+                    submit.innerHTML = data.locked
+                        ? '<i class="bi bi-check-circle" aria-hidden="true"></i> Đã gửi báo nghỉ'
+                        : '<i class="bi bi-send" aria-hidden="true"></i> Gửi báo nghỉ';
+                } catch (error) {
+                    if (error.name !== 'AbortError') {
+                        status.textContent = 'Không kiểm tra được trạng thái báo nghỉ. Vui lòng tải lại trang.';
+                        status.hidden = false;
+                        submit.disabled = true;
+                        if (cancelButton) cancelButton.hidden = true;
+                    }
+                }
+            };
+            date?.addEventListener('change', loadRequestStatus);
+            shift?.addEventListener('change', loadRequestStatus);
+        })();
+    </script>
+}

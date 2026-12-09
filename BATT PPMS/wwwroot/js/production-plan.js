@@ -19,7 +19,9 @@
     const contextTotalKg = form.querySelector('[data-plan-total-kg]');
     const contextMachines = form.querySelector('[data-plan-machines]');
     const quantityFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
-    let availableForPlanKg = null;
+    let totalRawMaterialKg = null;
+    let hasStockKgData = false;
+    let expectedByShift = {};
     let contextRequest;
     function contextRow(list, name, value, description, state) {
         const row = document.createElement('li');
@@ -53,7 +55,9 @@
             if (!response.ok || response.redirected) throw new Error();
             const data = await response.json();
             if (!Array.isArray(data.stages)) throw new Error();
-            availableForPlanKg = Number(data.availableForPlanKg) || 0;
+            totalRawMaterialKg = data.totalKg == null ? 0 : Number(data.totalKg);
+            hasStockKgData = data.totalKg != null;
+            expectedByShift = data.expectedByShift || data.ExpectedByShift || {};
             contextTotalKg.textContent = data.totalKg == null ? 'Chưa có dữ liệu kg' : `${quantityFormat.format(data.totalKg)} kg`;
             contextMachines.replaceChildren();
             for (const stage of data.stages) {
@@ -70,37 +74,54 @@
             refreshMaterialLimits();
         } catch (error) {
             if (error.name === 'AbortError') return;
-            availableForPlanKg = null;
+            totalRawMaterialKg = null;
+            hasStockKgData = false;
+            expectedByShift = {};
             refreshMaterialLimits();
             contextMessage.textContent = 'Không tải được tồn kho và tình trạng máy. Vui lòng mở lại phiếu để thử lại.';
             contextMessage.hidden = false;
         }
     }
     function refreshMaterialLimits() {
-        if (availableForPlanKg == null) {
-            shifts.forEach(shift => {
-                const input = shift.querySelector('[data-plan-material]');
-                if (!input) return;
-                input.setCustomValidity('');
-            });
-            return;
-        }
-        let remainingKg = availableForPlanKg;
-        for (const shift of shifts) {
-            const input = shift.querySelector('[data-plan-material]');
-            const mode = shift.querySelector('[data-plan-mode]');
+        const order = ['Ca 1', 'Ca 2', 'Ca 3'];
+        const sections = new Map(shifts.map(section => [section.dataset.planShift, section]));
+        const expectedFor = shiftName => {
+            const section = sections.get(shiftName);
+            const plannedKg = Number(Object.entries(expectedByShift)
+                .find(([name]) => name.localeCompare(shiftName, 'vi', { sensitivity: 'base' }) === 0)?.[1]) || 0;
+            if (!section) return plannedKg;
+            const mode = section.querySelector('[data-plan-mode]');
+            const input = section.querySelector('[data-plan-material]');
+            if (plannedKg > 0 && (input?.disabled || !mode?.value)) return plannedKg;
+            if (mode?.value === 'Off' || mode?.value === 'Skip') return 0;
+            if (input?.disabled) return plannedKg;
+            const entered = input?.valueAsNumber;
+            return Number.isFinite(entered) && entered > 0 ? entered : 0;
+        };
+        for (const section of shifts) {
+            const shiftName = section.dataset.planShift;
+            const input = section.querySelector('[data-plan-material]');
+            const note = section.querySelector('[data-plan-available]');
             if (!input) continue;
-            const isPlannedWork = mode?.value === 'Work' && !input.disabled;
-            const capacityKg = Math.max(0, remainingKg);
+            if (totalRawMaterialKg == null) {
+                note.textContent = 'Nguyên liệu khả dụng cho ca này: chưa tải được dữ liệu';
+                input.setCustomValidity('');
+                continue;
+            }
+            const currentIndex = order.indexOf(shiftName);
+            const usedBefore = order.slice(0, Math.max(0, currentIndex))
+                .reduce((sum, priorShift) => sum + expectedFor(priorShift), 0);
+            const capacityKg = Math.max(0, totalRawMaterialKg - usedBefore);
+            note.textContent = !hasStockKgData
+                ? 'Khả dụng sau dự kiến các ca trước: chưa có dữ liệu tồn kho kg'
+                : `Khả dụng sau dự kiến các ca trước: ${quantityFormat.format(capacityKg)} kg`;
             input.max = capacityKg.toFixed(2);
+            const mode = section.querySelector('[data-plan-mode]');
             const enteredKg = input.valueAsNumber;
             const hasQuantity = Number.isFinite(enteredKg) && enteredKg > 0;
-            const exceeds = isPlannedWork && hasQuantity && enteredKg > capacityKg;
-            input.setCustomValidity(exceeds ? 'Số nguyên liệu dự kiến vượt quá lượng còn khả dụng trong kho.' : '');
-            if (isPlannedWork) {
-                const afterShiftKg = remainingKg - (hasQuantity ? enteredKg : 0);
-                if (hasQuantity) remainingKg = afterShiftKg;
-            }
+            const isPlannedWork = mode?.value === 'Work' && !input.disabled;
+            input.setCustomValidity(isPlannedWork && hasQuantity && enteredKg > capacityKg
+                ? 'Số nguyên liệu dự kiến vượt quá lượng khả dụng của ca này.' : '');
         }
     }
     function updateShift(shift) {
@@ -142,6 +163,7 @@
             if (occupied || isExpired) mode.value = '';
             updateShift(shift);
         }
+        refreshMaterialLimits();
         save.disabled = !hasAvailableShift;
     }
 

@@ -14,13 +14,18 @@ public class ForgotPasswordModel(AppDbContext context, TwilioVerifyService verif
     public string AccountIdentifier { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
 
-    public IActionResult OnGet() => HttpContext.Session.GetInt32(SessionKeys.UserId) != null
-        ? RedirectToPage("/Dashboard/Index") : Page();
+    public IActionResult OnGet()
+    {
+        ClearResetSession();
+        return HttpContext.Session.GetInt32(SessionKeys.UserId) != null
+            ? RedirectToPage("/Dashboard/Index") : Page();
+    }
 
     public async Task<IActionResult> OnPostAsync()
     {
         HttpContext.Session.Remove("PasswordResetUserId");
         HttpContext.Session.Remove("PasswordResetStarted");
+        HttpContext.Session.Remove("PasswordResetOtpVerifiedAt");
         var phone = PhoneHelper.Normalize(AccountIdentifier);
         if (PhoneHelper.Validate(phone) != null) { ErrorMessage = "Vui lòng nhập số điện thoại hợp lệ."; return Page(); }
         var user = await context.Users.FirstOrDefaultAsync(u => u.Phone == phone && u.Status == "Active");
@@ -33,5 +38,12 @@ public class ForgotPasswordModel(AppDbContext context, TwilioVerifyService verif
         HttpContext.Session.SetInt32("PasswordResetUserId", user.UserId);
         HttpContext.Session.SetString("PasswordResetStarted", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
         return RedirectToPage("/Auth/ResetPassword");
+    }
+
+    private void ClearResetSession()
+    {
+        HttpContext.Session.Remove("PasswordResetUserId");
+        HttpContext.Session.Remove("PasswordResetStarted");
+        HttpContext.Session.Remove("PasswordResetOtpVerifiedAt");
     }
 }

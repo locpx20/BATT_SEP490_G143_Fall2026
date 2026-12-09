@@ -13,10 +13,6 @@ public class ResetPasswordModel(AppDbContext context, TwilioVerifyService verify
 {
     [BindProperty, Required(ErrorMessage = "Vui lòng nhập mã OTP"), RegularExpression("^[0-9]{6}$", ErrorMessage = "Mã OTP gồm 6 chữ số")]
     public string OtpCode { get; set; } = string.Empty;
-    [BindProperty, Required(ErrorMessage = "Vui lòng nhập mật khẩu mới"), StringLength(100, MinimumLength = 6)]
-    public string NewPassword { get; set; } = string.Empty;
-    [BindProperty, Required(ErrorMessage = "Vui lòng xác nhận mật khẩu"), Compare("NewPassword", ErrorMessage = "Xác nhận mật khẩu không khớp")]
-    public string ConfirmPassword { get; set; } = string.Empty;
     public string? MaskedPhone { get; set; }
     public string? ErrorMessage { get; set; }
     public string? SuccessMessage { get; set; }
@@ -41,23 +37,18 @@ public class ResetPasswordModel(AppDbContext context, TwilioVerifyService verify
         return Page();
     }
 
-    public async Task<IActionResult> OnPostResetPasswordAsync()
+    public async Task<IActionResult> OnPostVerifyOtpAsync()
     {
         var user = await CurrentResetUser();
         if (user == null) return RedirectToPage("/Auth/ForgotPassword");
         if (!ModelState.IsValid) return Page();
-        var error = InputValidator.Password(NewPassword, "Mật khẩu mới");
-        if (error != null) { ErrorMessage = error; return Page(); }
         var result = await verify.CheckAsync(TwilioVerifyService.Phone(user.Phone!), OtpCode.Trim(), HttpContext.RequestAborted);
         if (result != TwilioVerifyService.Result.Success) {
             ErrorMessage = result == TwilioVerifyService.Result.InvalidCode ? "Mã OTP không đúng hoặc đã hết hiệu lực." : "Không thể xác thực mã lúc này. Vui lòng thử lại sau.";
             return Page();
         }
-        user.Password = PasswordHasher.Hash(NewPassword);
-        await context.SaveChangesAsync();
-        HttpContext.Session.Remove("PasswordResetUserId");
-        HttpContext.Session.Remove("PasswordResetStarted");
-        return RedirectToPage("/Auth/Login", new { reset = "1" });
+        HttpContext.Session.SetString("PasswordResetOtpVerifiedAt", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
+        return RedirectToPage("/Auth/SetNewPassword");
     }
 
     public async Task<IActionResult> OnPostResendOtpAsync()
@@ -67,6 +58,7 @@ public class ResetPasswordModel(AppDbContext context, TwilioVerifyService verify
         var result = await verify.SendAsync(TwilioVerifyService.Phone(user.Phone!), HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown", HttpContext.RequestAborted);
         if (result == TwilioVerifyService.Result.Success) {
             HttpContext.Session.SetString("PasswordResetStarted", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString());
+            HttpContext.Session.Remove("PasswordResetOtpVerifiedAt");
             SuccessMessage = $"Đã gửi mã xác thực đến {MaskedPhone}.";
         } else ErrorMessage = result == TwilioVerifyService.Result.RateLimited ? "Vui lòng chờ trước khi yêu cầu gửi lại mã." : "Không thể gửi lại mã. Vui lòng thử lại sau.";
         return Page();

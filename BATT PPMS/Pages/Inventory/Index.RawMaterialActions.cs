@@ -151,6 +151,25 @@ namespace BATT_PPMS.Pages.Inventory
                 }
                 finalUnitPrice = parsedPriceLong;
             }
+            else if (finalUnitPrice <= 0 || finalUnitPrice > PurchasePricing.MaxUnitPrice)
+            {
+                ErrorMessage = $"Đơn giá nhập kho phải là số nguyên từ 1 đến {PurchasePricing.FormatDot(PurchasePricing.MaxUnitPrice)} VNĐ/kg.";
+                return Back();
+            }
+
+            var invoiceCeiling = inboundReq.Invoice?.PurchaseInvoiceDetails
+                .Select(d => d.UnitPrice)
+                .DefaultIfEmpty(0m)
+                .Max() ?? 0m;
+            var ceilingPrice = invoiceCeiling > 0
+                ? Math.Round(invoiceCeiling, 0)
+                : (material.PurchasePrice is > 0 ? Math.Round(material.PurchasePrice.Value, 0) : 0m);
+
+            if (ceilingPrice > 0 && finalUnitPrice > ceilingPrice)
+            {
+                ErrorMessage = $"Đơn giá nhập kho ({PurchasePricing.FormatDot(finalUnitPrice)} VNĐ/kg) không được cao hơn giá trần ({PurchasePricing.FormatDot(ceilingPrice)} VNĐ/kg). Chỉ được nhập nhỏ hơn hoặc bằng mức giá trần.";
+                return Back();
+            }
 
             if (Math.Round(finalQuantity * finalUnitPrice, 2) > PurchasePricing.MaxAmount)
             {

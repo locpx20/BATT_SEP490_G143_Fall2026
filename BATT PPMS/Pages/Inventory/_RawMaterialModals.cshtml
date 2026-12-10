@@ -10,7 +10,7 @@
 {
     <div class="pm-overlay" id="createImportModal" onclick="if (event.target === this) closePmModal('createImportModal')">
         <div class="pm-dialog pm-lg" role="dialog" aria-modal="true">
-            <form method="post" asp-page-handler="ConfirmReceipt" enctype="multipart/form-data">
+            <form method="post" id="createImportForm" asp-page-handler="ConfirmReceipt" enctype="multipart/form-data" onsubmit="return validateCiUnitPrice(true)">
                 <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
                 <input type="hidden" name="StatusFilter" value="@Model.StatusFilter" />
                 <input type="hidden" name="SupplierFilter" value="@Model.SupplierFilter" />
@@ -58,6 +58,7 @@
                                                 data-material-name="@ir.MaterialName"
                                                 data-qty="@ir.WeighedQuantity.ToString("0.##", CultureInfo.InvariantCulture)"
                                                 data-price="@ir.ActualPrice.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                data-ceiling="@ir.CeilingPrice.ToString("0.##", CultureInfo.InvariantCulture)"
                                                 data-status="@ir.Status"
                                                 data-rejection="@(ir.RejectionReason ?? "")"
                                                 data-license-plate="@(ir.LicensePlate ?? "")"
@@ -99,8 +100,9 @@
 
                         <div>
                             <label class="pm-label">Đơn giá nhập kho (VNĐ/kg) <span style="color: #e53e3e;">*</span></label>
-                            <input type="text" inputmode="numeric" name="unitPrice" id="ciPriceInput" maxlength="11" data-max="@PurchasePricing.MaxUnitPrice" placeholder="Ví dụ: 25.000" autocomplete="off" required class="pm-input" oninput="formatIntegerPriceInput(this); updateCiTotalPreview();" />
+                            <input type="text" inputmode="numeric" name="unitPrice" id="ciPriceInput" maxlength="11" data-max="@PurchasePricing.MaxUnitPrice" placeholder="Ví dụ: 25.000" autocomplete="off" required class="pm-input" oninput="formatIntegerPriceInput(this); validateCiUnitPrice(false); updateCiTotalPreview();" onblur="validateCiUnitPrice(false)" />
                             <span class="pm-hint" id="ciPriceHint">Thành tiền dự kiến: 0 VNĐ</span>
+                            <div id="ciPriceError" style="display: none; margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 11.5px; font-weight: 500;"></div>
                         </div>
 
                         <div>

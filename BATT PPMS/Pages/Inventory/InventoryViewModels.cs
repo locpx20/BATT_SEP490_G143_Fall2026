@@ -14,6 +14,7 @@ namespace BATT_PPMS.Pages.Inventory
         public string SupplierName { get; set; } = string.Empty;
         public decimal WeighedQuantity { get; set; }
         public decimal ActualPrice { get; set; }
+        public decimal CeilingPrice { get; set; }
         public decimal? ImportedQuantity { get; set; }
         public decimal? ImportedUnitPrice { get; set; }
         public decimal DisplayQuantity => ImportedQuantity ?? WeighedQuantity;

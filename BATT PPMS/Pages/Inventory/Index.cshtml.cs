@@ -332,6 +332,15 @@ namespace BATT_PPMS.Pages.Inventory
                 var matId = matDetail?.MaterialId ?? defaultMatId;
                 var matName = matDetail?.Material?.MaterialName ?? "Nguyên liệu thô";
 
+                var invoiceCeiling = ir.Invoice?.PurchaseInvoiceDetails
+                    .Select(d => d.UnitPrice)
+                    .DefaultIfEmpty(0m)
+                    .Max() ?? 0m;
+                var matPrice = matDetail?.Material?.PurchasePrice ?? 0m;
+                var ceilingPrice = invoiceCeiling > 0
+                    ? Math.Round(invoiceCeiling, 0)
+                    : (matPrice > 0 ? Math.Round(matPrice, 0) : Math.Round(ir.UnitPrice, 0));
+
                 if (!importByIrId.TryGetValue(ir.InboundRequestId, out var linkedImport))
                 {
                     importByReceiptId.TryGetValue(ir.ReceiptId, out linkedImport);
@@ -358,6 +367,7 @@ namespace BATT_PPMS.Pages.Inventory
                     SupplierName = ir.Supplier?.SupplierName ?? "—",
                     WeighedQuantity = ir.DeliveryQuantity,
                     ActualPrice = ir.UnitPrice,
+                    CeilingPrice = ceilingPrice,
                     ImportedQuantity = linkedImport?.Quantity,
                     ImportedUnitPrice = linkedImport?.UnitPrice,
                     Status = ir.Status ?? "WaitWarehouse",

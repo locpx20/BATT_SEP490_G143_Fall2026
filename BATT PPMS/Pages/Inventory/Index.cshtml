@@ -628,6 +628,8 @@ else
             if (opt) applyCiOption(opt);
         }
 
+        var currentCiCeilingPrice = 0;
+
         function applyCiOption(opt) {
             var code = opt.getAttribute('data-code') || '';
             var invCode = opt.getAttribute('data-invoice-code') || '';
@@ -637,6 +639,7 @@ else
             var matName = opt.getAttribute('data-material-name') || '';
             var qty = opt.getAttribute('data-qty') || '0';
             var price = opt.getAttribute('data-price') || '0';
+            currentCiCeilingPrice = Math.round(Number(opt.getAttribute('data-ceiling') || '0')) || 0;
             var status = opt.getAttribute('data-status') || '';
             var rejection = opt.getAttribute('data-rejection') || '';
             var licensePlate = opt.getAttribute('data-license-plate') || '';
@@ -646,8 +649,9 @@ else
 
             document.getElementById('ciSugCode').innerText = code + ' (' + invCode + ')';
             var deliverySummary = licensePlate ? (' · Xe: ' + licensePlate + ' (' + driverName + ', giao: ' + deliveryTime + ')') : '';
+            var ceilingSummary = currentCiCeilingPrice > 0 ? (' · Giá trần: ' + formatDotNumber(currentCiCeilingPrice) + ' VNĐ/kg') : '';
             document.getElementById('ciSugSummary').innerText =
-                Number(qty).toLocaleString('vi-VN') + ' kg × ' + Number(price).toLocaleString('vi-VN') + ' VNĐ/kg · ' + supName + deliverySummary;
+                Number(qty).toLocaleString('vi-VN') + ' kg × ' + Number(price).toLocaleString('vi-VN') + ' VNĐ/kg · ' + supName + ceilingSummary + deliverySummary;
 
             var scalePhotoInput = document.getElementById('ciWarehouseScalePhotoInput');
             var scaleStar = document.getElementById('ciScaleReqStar');
@@ -702,7 +706,43 @@ else
                 }
             }
 
+            validateCiUnitPrice(false);
             updateCiTotalPreview();
+        }
+
+        function validateCiUnitPrice(focusOnError) {
+            var priceInput = document.getElementById('ciPriceInput');
+            var errBox = document.getElementById('ciPriceError');
+            if (!priceInput) return true;
+
+            var rawPrice = String(priceInput.value || '').replace(/\./g, '').replace(/\D/g, '');
+            var priceVal = parseInt(rawPrice, 10) || 0;
+            var errMsg = '';
+
+            if (!rawPrice || priceVal <= 0) {
+                if (focusOnError) {
+                    errMsg = 'Vui lòng nhập đơn giá nhập kho hợp lệ (số nguyên dương VNĐ/kg).';
+                }
+            } else if (currentCiCeilingPrice > 0 && priceVal > currentCiCeilingPrice) {
+                errMsg = 'Đơn giá nhập kho (' + formatDotNumber(priceVal) + ' VNĐ/kg) không được cao hơn giá trần (' + formatDotNumber(currentCiCeilingPrice) + ' VNĐ/kg). Chỉ được nhập nhỏ hơn hoặc bằng mức giá trần.';
+            }
+
+            if (errMsg) {
+                if (errBox) {
+                    errBox.textContent = errMsg;
+                    errBox.style.display = 'block';
+                }
+                priceInput.style.borderColor = '#dc2626';
+                if (focusOnError) priceInput.focus();
+                return false;
+            }
+
+            if (errBox) {
+                errBox.textContent = '';
+                errBox.style.display = 'none';
+            }
+            priceInput.style.borderColor = '';
+            return true;
         }
 
         function updateCiTotalPreview() {
@@ -712,7 +752,10 @@ else
             var total = Math.round(q * p);
             var hint = document.getElementById('ciPriceHint');
             if (hint) {
-                hint.innerText = 'Thành tiền dự kiến: ' + (total > 0 ? formatDotNumber(total) : '0') + ' VNĐ';
+                var ceilingText = currentCiCeilingPrice > 0
+                    ? ('Tối đa giá trần: ' + formatDotNumber(currentCiCeilingPrice) + ' VNĐ/kg · ')
+                    : '';
+                hint.innerText = ceilingText + 'Thành tiền dự kiến: ' + (total > 0 ? formatDotNumber(total) : '0') + ' VNĐ';
             }
         }
 

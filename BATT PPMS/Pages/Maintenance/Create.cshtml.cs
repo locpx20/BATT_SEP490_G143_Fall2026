@@ -1,4 +1,4 @@
-﻿using BATT_PPMS.Data;
+using BATT_PPMS.Data;
 using BATT_PPMS.Helpers;
 using BATT_PPMS.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +31,8 @@ namespace BATT_PPMS.Pages.Maintenance
         public bool IsEdit => Id.HasValue;
         public string? RejectionReason { get; private set; }
         public List<Machine> Machines { get; private set; } = new();
+        public Dictionary<int, ActiveRepairInfo> ActiveRepairs { get; private set; } = new();
+        public ActiveRepairInfo? ConflictRepair { get; private set; }
 
         // Hiển thị tại chỗ (không dùng TempData) để giữ nguyên dữ liệu đã nhập khi có lỗi
         public string? FormError { get; private set; }
@@ -81,16 +83,38 @@ namespace BATT_PPMS.Pages.Maintenance
 
             await LoadMachinesAsync();
 
-            var error = InputValidator.First(
+            string? error = null;
+            Machine? machine = null;
+
+            if (MachineId <= 0)
+            {
+                error = "Vui lòng chọn máy cần sửa chữa.";
+            }
+            else
+            {
+                machine = Machines.FirstOrDefault(m => m.MachineId == MachineId);
+                if (machine == null)
+                {
+                    error = "Không tìm thấy máy được chọn.";
+                }
+                else
+                {
+                    var activeRepair = await MachineStatusGuard.FindActiveRepairAsync(_context, machine.MachineId, request?.RequestId);
+                    if (activeRepair != null)
+                    {
+                        ConflictRepair = activeRepair;
+                        ActiveRepairs[machine.MachineId] = activeRepair;
+                        error = request == null
+                            ? $"Máy '{machine.MachineCode} – {machine.MachineName}' đang trong quá trình sửa chữa (yêu cầu {activeRepair.Code} – {activeRepair.StatusLabel}), không thể tạo thêm yêu cầu mới."
+                            : $"Máy '{machine.MachineCode} – {machine.MachineName}' đang trong quá trình sửa chữa (yêu cầu {activeRepair.Code} – {activeRepair.StatusLabel}), không thể gửi lại yêu cầu cho máy này.";
+                    }
+                }
+            }
+
+            error ??= InputValidator.First(
                 InputValidator.Text(Title, "Tiêu đề / hiện tượng", 150, required: true),
                 InputValidator.Text(Description, "Mô tả chi tiết", 2000),
                 InputValidator.Status(Severity, RepairStatus.PriorityLevels, "Mức độ nghiêm trọng"));
-            if (error == null && MachineId <= 0)
-                error = "Vui lòng chọn máy cần sửa chữa.";
-
-            var machine = error == null ? Machines.FirstOrDefault(m => m.MachineId == MachineId) : null;
-            if (error == null && machine == null)
-                error = "Không tìm thấy máy được chọn.";
 
             if (error != null)
             {
@@ -215,6 +239,7 @@ namespace BATT_PPMS.Pages.Maintenance
         private async Task LoadMachinesAsync()
         {
             Machines = await _context.Machines.AsNoTracking().OrderBy(m => m.MachineCode).ToListAsync();
+            ActiveRepairs = await MachineStatusGuard.ActiveRepairsByMachineAsync(_context, Id);
         }
     }
 }

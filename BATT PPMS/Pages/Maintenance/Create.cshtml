@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model BATT_PPMS.Pages.Maintenance.CreateModel
 @using BATT_PPMS.Helpers
 @{
@@ -37,9 +37,19 @@
 
     @if (!string.IsNullOrEmpty(Model.FormError))
     {
-        <div class="alert alert-danger" style="border-radius: 12px; margin-bottom: 20px;">
-            <i class="bi bi-exclamation-triangle-fill" style="font-size: 16px; margin-right: 8px;"></i>
-            <span>@Model.FormError</span>
+        <div class="rf-callout danger" style="margin-bottom: 20px;" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div>
+                <div>@Model.FormError</div>
+                @if (Model.ConflictRepair != null)
+                {
+                    <div style="margin-top: 6px;">
+                        <a href="/Maintenance/Details?id=@Model.ConflictRepair.RequestId" style="color: inherit; font-weight: 700; text-decoration: underline;">
+                            Xem yêu cầu @Model.ConflictRepair.Code <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
         </div>
     }
 
@@ -55,12 +65,29 @@
                 <option value="">-- Chọn máy --</option>
                 @foreach (var m in Model.Machines)
                 {
-                    <option value="@m.MachineId" data-process="@m.ProcessName" data-brand="@m.Brand" data-area="@m.Area" data-status="@m.Status" selected="@(Model.MachineId == m.MachineId)">
-                        @m.MachineCode – @m.MachineName
+                    Model.ActiveRepairs.TryGetValue(m.MachineId, out var activeRepair);
+                    <option value="@m.MachineId"
+                            data-process="@m.ProcessName"
+                            data-brand="@m.Brand"
+                            data-area="@m.Area"
+                            data-status="@m.Status"
+                            data-machine-label="@m.MachineCode – @m.MachineName"
+                            data-active-id="@(activeRepair?.RequestId)"
+                            data-active-code="@(activeRepair?.Code)"
+                            data-active-status="@(activeRepair?.StatusLabel)"
+                            selected="@(Model.MachineId == m.MachineId)">
+                        @m.MachineCode – @m.MachineName@(activeRepair != null ? $" (Đang sửa: {activeRepair.Code} – {activeRepair.StatusLabel})" : "")
                     </option>
                 }
             </select>
             <div id="machineInfo" style="font-size: 11px; color: #7a887f; margin-top: 4px;"></div>
+            <div id="machineBusyAlert" class="rf-callout danger" style="display: none; margin-top: 10px; margin-bottom: 0;" role="alert">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <div>
+                    <b>Máy đang trong quá trình sửa chữa</b>
+                    <div id="machineBusyText"></div>
+                </div>
+            </div>
         </div>
 
         <div class="mb-3">
@@ -111,18 +138,59 @@
 
 @section Scripts {
     <script>
+        var isEditRepairForm = @(Model.IsEdit ? "true" : "false");
+
         function showMachineInfo() {
             var sel = document.getElementById('machineSelect');
             var opt = sel.options[sel.selectedIndex];
             var box = document.getElementById('machineInfo');
             var area = document.getElementById('machineArea');
-            if (!opt || !opt.value) { box.innerText = ''; area.value = ''; return; }
+            var busyAlert = document.getElementById('machineBusyAlert');
+            var busyText = document.getElementById('machineBusyText');
+            if (!opt || !opt.value) {
+                box.textContent = '';
+                area.value = '';
+                busyAlert.style.display = 'none';
+                busyText.textContent = '';
+                return;
+            }
+
             area.value = opt.getAttribute('data-area') || 'Chưa xác định khu vực';
             var parts = [];
             if (opt.getAttribute('data-process')) parts.push('Công đoạn: ' + opt.getAttribute('data-process'));
             if (opt.getAttribute('data-brand')) parts.push('Hãng: ' + opt.getAttribute('data-brand'));
             if (opt.getAttribute('data-status') === 'Down') parts.push('Máy đang ngừng hoạt động');
-            box.innerText = parts.join('  |  ');
+            box.textContent = parts.join('  |  ');
+
+            var activeCode = opt.getAttribute('data-active-code');
+            var activeId = opt.getAttribute('data-active-id');
+            var activeStatus = opt.getAttribute('data-active-status');
+            var machineLabel = opt.getAttribute('data-machine-label') || opt.textContent;
+
+            if (activeCode) {
+                busyText.textContent = '';
+                var msg = document.createElement('span');
+                msg.textContent = 'Máy \'' + machineLabel + '\' hiện đã có yêu cầu sửa chữa ' + activeCode + ' (' + activeStatus + '), '
+                    + (isEditRepairForm ? 'không thể gửi lại yêu cầu cho máy này.' : 'không thể tạo thêm yêu cầu mới.');
+                busyText.appendChild(msg);
+
+                if (activeId) {
+                    var linkWrap = document.createElement('div');
+                    linkWrap.style.marginTop = '6px';
+                    var link = document.createElement('a');
+                    link.href = '/Maintenance/Details?id=' + encodeURIComponent(activeId);
+                    link.style.color = 'inherit';
+                    link.style.fontWeight = '700';
+                    link.style.textDecoration = 'underline';
+                    link.textContent = 'Xem yêu cầu ' + activeCode + ' →';
+                    linkWrap.appendChild(link);
+                    busyText.appendChild(linkWrap);
+                }
+                busyAlert.style.display = 'flex';
+            } else {
+                busyAlert.style.display = 'none';
+                busyText.textContent = '';
+            }
         }
         showMachineInfo();
     </script>

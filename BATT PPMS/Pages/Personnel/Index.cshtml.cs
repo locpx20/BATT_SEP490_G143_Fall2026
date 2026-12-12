@@ -414,20 +414,74 @@ namespace BATT_PPMS.Pages.Personnel
                     && (excludeShift == null || a.Shift != excludeShift))
                 .Select(a => new { StaffId = a.StaffId!.Value, Shift = a.Shift! })
                 .ToListAsync();
-            var overLimitIds = existing.Select(a => (a.StaffId, a.Shift))
+            var combined = existing.Select(a => (a.StaffId, a.Shift))
                 .Concat(proposed)
                 .Distinct()
+                .ToArray();
+
+            var overLimitIds = combined
                 .GroupBy(a => a.StaffId)
                 .Where(group => group.Select(a => a.Shift).Distinct().Count() > 2)
                 .Select(group => group.Key)
                 .ToArray();
-            if (overLimitIds.Length == 0) return;
+            if (overLimitIds.Length > 0)
+            {
+                var names = await _context.Users.AsNoTracking()
+                    .Where(user => overLimitIds.Contains(user.UserId))
+                    .Select(user => user.FullName)
+                    .ToListAsync();
+                throw new ProductionFlowException($"{string.Join(", ", names)} đã được phân công đủ 2 ca trong ngày, không thể chọn thêm ca.");
+            }
 
-            var names = await _context.Users.AsNoTracking()
-                .Where(user => overLimitIds.Contains(user.UserId))
-                .Select(user => user.FullName)
-                .ToListAsync();
-            throw new ProductionFlowException($"{string.Join(", ", names)} đã được phân công đủ 2 ca trong ngày, không thể chọn thêm ca.");
+            // Quy tắc nghỉ sau 2 ca: nếu ngày hôm trước đã làm đủ 2 ca thì hôm sau phải nghỉ Ca 1.
+            var ca1Workers = proposed.Where(a => a.Shift == "Ca 1").Select(a => a.StaffId).Distinct().ToArray();
+            if (ca1Workers.Length > 0)
+            {
+                var prevDay = day.AddDays(-1);
+                var prevDayCounts = await _context.PersonnelAssignments.AsNoTracking()
+                    .Where(a => a.AssignmentDate == prevDay && a.StaffId.HasValue && ca1Workers.Contains(a.StaffId.Value)
+                        && a.Shift != null && a.Status != "Cancelled")
+                    .Select(a => new { StaffId = a.StaffId!.Value, Shift = a.Shift! })
+                    .ToListAsync();
+                var mustRestIds = prevDayCounts
+                    .GroupBy(a => a.StaffId)
+                    .Where(g => g.Select(a => a.Shift).Distinct().Count() >= 2)
+                    .Select(g => g.Key)
+                    .ToArray();
+                if (mustRestIds.Length > 0)
+                {
+                    var names = await _context.Users.AsNoTracking()
+                        .Where(user => mustRestIds.Contains(user.UserId))
+                        .Select(user => user.FullName)
+                        .ToListAsync();
+                    throw new ProductionFlowException($"{string.Join(", ", names)} đã làm đủ 2 ca ngày {prevDay:dd/MM/yyyy}, phải nghỉ Ca 1 ngày {day:dd/MM/yyyy}.");
+                }
+            }
+
+            // Ngược lại, nếu đã có lịch Ca 1 ngày hôm sau thì hôm nay không thể phân công đủ 2 ca.
+            var twoShiftWorkerIds = combined
+                .GroupBy(a => a.StaffId)
+                .Where(g => g.Select(a => a.Shift).Distinct().Count() >= 2)
+                .Select(g => g.Key)
+                .ToArray();
+            if (twoShiftWorkerIds.Length > 0)
+            {
+                var nextDay = day.AddDays(1);
+                var conflictIds = await _context.PersonnelAssignments.AsNoTracking()
+                    .Where(a => a.AssignmentDate == nextDay && a.StaffId.HasValue && twoShiftWorkerIds.Contains(a.StaffId.Value)
+                        && a.Shift == "Ca 1" && a.Status != "Cancelled")
+                    .Select(a => a.StaffId!.Value)
+                    .Distinct()
+                    .ToArrayAsync();
+                if (conflictIds.Length > 0)
+                {
+                    var names = await _context.Users.AsNoTracking()
+                        .Where(user => conflictIds.Contains(user.UserId))
+                        .Select(user => user.FullName)
+                        .ToListAsync();
+                    throw new ProductionFlowException($"{string.Join(", ", names)} đã có lịch Ca 1 ngày {nextDay:dd/MM/yyyy}, không thể phân công đủ 2 ca trong ngày {day:dd/MM/yyyy}.");
+                }
+            }
         }
 
         private async Task<string[]> FindScheduledShiftsAsync(DateOnly day, IReadOnlyList<string> shifts) =>
@@ -976,10 +1030,14 @@ namespace BATT_PPMS.Pages.Personnel
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 var assignments = await EditableAssignments(day, shift).ToListAsync();
+                var assignedWorkers = assignments.Where(a => a.StaffId.HasValue).Select(a => a.StaffId!.Value).Distinct().ToArray();
                 try {
-                    var assignedWorkers = assignments.Where(a => a.StaffId.HasValue).Select(a => a.StaffId!.Value).Distinct().ToArray();
                     if (assignedWorkers.Length > 0 && await _context.ShiftWorkerAbsences.AnyAsync(a =>
                         a.ShiftDate == day && a.Shift == shift && a.Status != "Cancelled" && assignedWorkers.Contains(a.WorkerId)))
+                        throw new ProductionFlowException("Ca đã ghi nhận công nhân dừng làm, không thể xóa lịch sử phân công.");
+                } catch (SqlException ex) when (ex.Number == 207) {
+                    if (assignedWorkers.Length > 0 && await _context.ShiftWorkerAbsences.AnyAsync(a =>
+                        a.ShiftDate == day && a.Shift == shift && assignedWorkers.Contains(a.WorkerId)))
                         throw new ProductionFlowException("Ca đã ghi nhận công nhân dừng làm, không thể xóa lịch sử phân công.");
                 } catch (SqlException ex) when (ex.Number == 208) { }
                 var plan = await _context.ShiftProductionPlans.SingleOrDefaultAsync(p => p.PlanDate == day && p.Shift == shift);
@@ -1152,6 +1210,11 @@ namespace BATT_PPMS.Pages.Personnel
                 List<int> absentWorkers;
                 try { absentWorkers = await _context.ShiftWorkerAbsences.Where(a => a.ShiftDate == day && a.Shift == shift
                     && (a.Status == "Pending" || a.Status == "Approved")).Select(a => a.WorkerId).ToListAsync(); }
+                catch (SqlException ex) when (ex.Number == 207)
+                {
+                    absentWorkers = await _context.ShiftWorkerAbsences.Where(a => a.ShiftDate == day && a.Shift == shift)
+                        .Select(a => a.WorkerId).ToListAsync();
+                }
                 catch (SqlException ex) when (ex.Number == 208) { absentWorkers = []; }
                 if (input.StaffByStage.SelectMany(ids => ids).Any(absentWorkers.Contains))
                     throw new ProductionFlowException("Không thể phân công công nhân đã báo nghỉ trong ca này.");

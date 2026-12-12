@@ -73,6 +73,10 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
                     && (a.Status == "Pending" || a.Status == "Approved"))
                 .Select(a => new { a.ShiftDate, a.Shift }).ToListAsync();
             return rows.Select(a => (a.ShiftDate, a.Shift)).ToHashSet();
+        } catch (SqlException ex) when (ex.Number == 207) {
+            var rows = await db.ShiftWorkerAbsences.AsNoTracking().Where(a => a.WorkerId == staff && dates.Contains(a.ShiftDate))
+                .Select(a => new { a.ShiftDate, a.Shift }).ToListAsync();
+            return rows.Select(a => (a.ShiftDate, a.Shift)).ToHashSet();
         } catch (SqlException ex) when (ex.Number == 208) { return []; }
     }
     public async Task<List<PersonnelAssignment>> AssignedShiftOptions(int staff, int preferredAssignmentId = 0, bool includePast = false)

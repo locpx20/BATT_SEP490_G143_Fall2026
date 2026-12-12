@@ -124,10 +124,13 @@ namespace BATT_PPMS.Pages.Personnel
         }
         public bool CanReportAbsenceFor(DateOnly day, string? shift) => day == Today
             || (shift == "Ca 3" && day == Today.AddDays(-1) && ProductionFlow.Now < day.AddDays(1).ToDateTime(new TimeOnly(6, 0)));
-        public bool CanSubmitAbsenceFor(DateOnly day, string? shift) => shift != null
-            && ProductionShifts.Contains(shift)
-            && (day >= Today || (shift == "Ca 3" && day == Today.AddDays(-1)
-                && ProductionFlow.Now < day.AddDays(1).ToDateTime(new TimeOnly(6, 0))));
+        public bool CanSubmitAbsenceFor(DateOnly day, string? shift)
+        {
+            if (day.Year is < 2000 or > 2100 || shift == null || !ProductionShifts.Contains(shift)) return false;
+            var end = ProductionFlow.ShiftEnd(day, shift);
+            if (end is null || ProductionFlow.Now >= end.Value) return false;
+            return day >= Today || (shift == "Ca 3" && day == Today.AddDays(-1));
+        }
         public DateOnly? DisplayDate { get; private set; }
 
         // ── Filters ──────────────────────────────────────────────────────────
@@ -139,6 +142,7 @@ namespace BATT_PPMS.Pages.Personnel
         [BindProperty(SupportsGet = true)] public string? ScheduleView { get; set; }
         [BindProperty(SupportsGet = true)] public bool Create { get; set; }
         [BindProperty(SupportsGet = true)] public string? EditShift { get; set; }
+        [BindProperty(SupportsGet = true)] public bool AbsenceReview { get; set; }
 
         // ── Inner DTO ────────────────────────────────────────────────────────
         public class PlanGroup
@@ -169,6 +173,12 @@ namespace BATT_PPMS.Pages.Personnel
                 return await OpenPlanEditorAsync();
             if (Create && !CanCreatePlan)
                 return RedirectToPage("/Auth/AccessDenied");
+            if (IsOwner && AbsenceReview)
+            {
+                await LoadPendingAbsenceRequestsAsync();
+                DisplayDate = Today;
+                return Page();
+            }
             if (IsStaff || IsOwner || IsWarehouseStaff)
             {
                 await LoadStaffWeekAsync();
@@ -271,11 +281,15 @@ namespace BATT_PPMS.Pages.Personnel
 
         private async Task LoadPendingAbsenceRequestsAsync()
         {
-            if (!AbsenceStorageAvailable) return;
+            AbsenceStorageAvailable = true;
             try
             {
-            var requests = await _context.ShiftWorkerAbsences.AsNoTracking()
-                .Where(request => request.Status == "Pending")
+            var pendingQuery = _context.ShiftWorkerAbsences.AsNoTracking()
+                .Where(request => request.Status == "Pending");
+            if (!IsOwner)
+                pendingQuery = pendingQuery.Where(request => !_context.Users.Any(user =>
+                    user.UserId == request.WorkerId && user.Role.RoleName == RoleConstants.Manager));
+            var requests = await pendingQuery
                 .OrderBy(request => request.ShiftDate).ThenBy(request => request.StoppedAt)
                 .ToListAsync();
             if (requests.Count == 0)
@@ -289,6 +303,7 @@ namespace BATT_PPMS.Pages.Personnel
                 .Select(user => new { user.UserId, user.FullName, user.Username, Role = user.Role.RoleName }).ToDictionaryAsync(user => user.UserId);
             var absenceRoles = new[] { RoleConstants.Staff, RoleConstants.WarehouseStaff, RoleConstants.QCStaff,
                 RoleConstants.MaintenanceStaff, RoleConstants.PurchasingStaff };
+            if (IsOwner) absenceRoles = [.. absenceRoles, RoleConstants.Manager];
             AbsenceReplacementCandidates = await _context.Users.AsNoTracking().Include(user => user.Role)
                 .Where(user => user.Status == StatusConstants.Active && absenceRoles.Contains(user.Role.RoleName))
                 .OrderBy(user => user.FullName).ToListAsync();
@@ -722,7 +737,13 @@ namespace BATT_PPMS.Pages.Personnel
             var shift = validSelection ? parts![1] : null;
             try
             {
-                if (!validSelection || shift == null || !CanSubmitAbsenceFor(day, shift))
+                if (!validSelection || shift == null)
+                    throw new ProductionFlowException("Chỉ báo nghỉ cho ca hôm nay hoặc ca sắp tới đã được phân công.");
+                if (day.Year is < 2000 or > 2100)
+                    throw new ProductionFlowException("Ngày làm việc không hợp lệ.");
+                if (ProductionFlow.ShiftEnd(day, shift) is not DateTime shiftEnd || ProductionFlow.Now >= shiftEnd)
+                    throw new ProductionFlowException("Ca làm việc đã kết thúc, không thể gửi báo nghỉ.");
+                if (!CanSubmitAbsenceFor(day, shift))
                     throw new ProductionFlowException("Chỉ báo nghỉ cho ca hôm nay hoặc ca sắp tới đã được phân công.");
                 var start = ShiftStart(day, shift);
                 var end = ProductionFlow.ShiftEnd(day, shift)!.Value;
@@ -779,7 +800,7 @@ namespace BATT_PPMS.Pages.Personnel
         public async Task<IActionResult> OnPostReviewAbsenceAsync(int id, string? decision,
             string? rejectionReason, int? replacementId, DateOnly? returnDate, string? returnShift)
         {
-            var check = RequireRole(RoleConstants.Manager);
+            var check = RequireRole(RoleConstants.Manager, RoleConstants.Owner);
             if (check != null) return check;
             var error = "Không thể xử lý yêu cầu báo nghỉ.";
             try
@@ -793,16 +814,20 @@ namespace BATT_PPMS.Pages.Personnel
 
                 await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 if (!await _context.Users.AnyAsync(user => user.UserId == CurrentUserId
-                    && user.Status == StatusConstants.Active && user.Role.RoleName == RoleConstants.Manager))
+                    && user.Status == StatusConstants.Active
+                    && (user.Role.RoleName == RoleConstants.Manager || user.Role.RoleName == RoleConstants.Owner)))
                     return RedirectToPage("/Auth/AccessDenied");
                 var request = await _context.ShiftWorkerAbsences.SingleOrDefaultAsync(item => item.Id == id);
                 if (request == null || request.Status != "Pending")
                     throw new ProductionFlowException("Yêu cầu này đã được người khác xử lý hoặc không còn tồn tại.");
+                var requestedWorkerRole = await _context.Users.Where(user => user.UserId == request.WorkerId)
+                    .Select(user => user.Role.RoleName).SingleOrDefaultAsync();
+                if (IsManager && requestedWorkerRole == RoleConstants.Manager)
+                    throw new ProductionFlowException("Chỉ Owner mới có thể duyệt báo nghỉ của Manager.");
 
                 if (decision == "Approved")
                 {
-                    var workerRole = await _context.Users.Where(user => user.UserId == request.WorkerId)
-                        .Select(user => user.Role.RoleName).SingleOrDefaultAsync();
+                    var workerRole = requestedWorkerRole;
                     var original = await EditableAssignments(request.ShiftDate, request.Shift)
                         .Where(assignment => assignment.StaffId == request.WorkerId).ToListAsync();
                     if (workerRole == RoleConstants.Staff && original.Count == 0)
@@ -855,11 +880,13 @@ namespace BATT_PPMS.Pages.Personnel
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
                 SuccessMessage = decision == "Approved" ? "Đã duyệt yêu cầu báo nghỉ." : "Đã từ chối yêu cầu báo nghỉ.";
+                if (IsOwner) return RedirectToPage(new { AbsenceReview = true });
                 return RedirectToPage(new { PlanDate = returnDate, ScheduleView = "day", ShiftFilter = returnShift });
             }
             catch (ProductionFlowException ex) { error = ex.Message; }
             catch (SqlException ex) when (ex.Number is 207 or 208) { error = "Cần cập nhật cơ sở dữ liệu bằng Add_StaffAbsenceApproval.sql trước khi duyệt báo nghỉ."; }
             ErrorMessage = error;
+            if (IsOwner) return RedirectToPage(new { AbsenceReview = true });
             return RedirectToPage(new { PlanDate = returnDate, ScheduleView = "day", ShiftFilter = returnShift });
         }
 

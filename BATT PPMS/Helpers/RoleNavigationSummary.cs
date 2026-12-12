@@ -1,4 +1,5 @@
 using BATT_PPMS.Models;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace BATT_PPMS.Helpers;
@@ -8,7 +9,8 @@ public sealed record RoleNavigationCounts(
     int MaterialPurchases = 0,
     int Orders = 0,
     int Deliveries = 0,
-    int ExportSlips = 0)
+    int ExportSlips = 0,
+    int PendingAbsences = 0)
 {
     public int MaintenanceTotal => Maintenance + MaterialPurchases;
     public int SalesExportTotal => Orders + Deliveries + ExportSlips;
@@ -61,8 +63,15 @@ public static class RoleNavigationSummary
         {
             var orders = await db.Orders.CountAsync(
                 o => o.Status == StatusConstants.Pending, ct);
+            var pendingAbsences = 0;
+            try
+            {
+                pendingAbsences = await db.ShiftWorkerAbsences.CountAsync(
+                    absence => absence.Status == "Pending", ct);
+            }
+            catch (SqlException ex) when (ex.Number is 207 or 208) { }
 
-            return new RoleNavigationCounts(Orders: orders);
+            return new RoleNavigationCounts(Orders: orders, PendingAbsences: pendingAbsences);
         }
 
         return new RoleNavigationCounts();

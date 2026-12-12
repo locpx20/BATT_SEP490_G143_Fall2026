@@ -4,14 +4,19 @@
 @using PersonnelIndexModel = BATT_PPMS.Pages.Personnel.IndexModel
 @using System.Globalization
 @{
-    ViewData["Title"] = Model.IsStaffView || Model.IsWarehouseView ? "Lịch sản xuất hàng ngày"
+    ViewData["Title"] = Model.IsOwnerView && Model.AbsenceReview ? "Duyệt báo nghỉ"
+        : Model.IsStaffView || Model.IsWarehouseView ? "Lịch sản xuất hàng ngày"
         : Model.IsEditingPlan ? "Chỉnh sửa phân công công việc"
         : "Phân công công việc";
     ViewData["ActivePage"] = "Personnel";
 }
 
 @section Styles {
-    @if (Model.IsStaffView || Model.IsOwnerView || Model.IsWarehouseView) {
+    @if (Model.IsOwnerView && Model.AbsenceReview) {
+        <link rel="stylesheet" href="~/css/production-plan.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/staff-weekly-schedule.css" asp-append-version="true" />
+    }
+    @if (Model.IsStaffView || Model.IsOwnerView && !Model.AbsenceReview || Model.IsWarehouseView) {
         <link rel="stylesheet" href="~/css/staff-weekly-schedule.css" asp-append-version="true" />
     } else {
         <link rel="stylesheet" href="~/css/production-plan.css" asp-append-version="true" />
@@ -85,6 +90,16 @@
             deleteResultDialog?.querySelector('[data-delete-result-close]').addEventListener('click', () => deleteResultDialog.close());
         </script>
     }
+}
+
+@if (Model.IsOwnerView && Model.AbsenceReview) {
+    <div class="labor-page absence-review-page">
+        <header class="labor-header">
+            <h1><i class="bi bi-person-check" aria-hidden="true"></i> Duyệt báo nghỉ</h1>
+        </header>
+        <partial name="_AbsenceRequestReview" model="Model" />
+    </div>
+    return;
 }
 
 @if (Model.IsStaffView || Model.IsOwnerView || Model.IsWarehouseView || (Model.CanCreatePlan && !Model.IsEditingPlan)) {

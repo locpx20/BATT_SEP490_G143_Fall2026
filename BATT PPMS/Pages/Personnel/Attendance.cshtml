@@ -1,0 +1,303 @@
+@page
+@using System.Globalization
+@model BATT_PPMS.Pages.Personnel.AttendanceModel
+@{
+    ViewData["Title"] = "Báo cáo chấm công";
+    ViewData["ActivePage"] = "Attendance";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string FormatCredit(decimal val) => val == Math.Floor(val) ? val.ToString("0", vi) : val.ToString("0.#", vi);
+}
+
+<style>
+    .att-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .att-filter-form {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .att-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #d5dbd0;
+        border-radius: 12px;
+        background: #fffefa;
+    }
+
+    .att-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        color: #1f332c;
+        min-width: 1120px;
+    }
+
+    .att-table th,
+    .att-table td {
+        border: 1px solid #d5dbd0;
+        padding: 6px 5px;
+        text-align: center;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .att-table thead th {
+        background: #eef2ea;
+        color: #193f35;
+        font-weight: 700;
+    }
+
+    .att-table .col-tt {
+        width: 38px;
+        min-width: 38px;
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: #fffefa;
+    }
+
+    .att-table thead .col-tt {
+        background: #eef2ea;
+        z-index: 3;
+    }
+
+    .att-table .col-name {
+        min-width: 170px;
+        text-align: left;
+        padding-left: 10px;
+        padding-right: 10px;
+        position: sticky;
+        left: 38px;
+        z-index: 2;
+        background: #fffefa;
+        font-weight: 600;
+    }
+
+    .att-table thead .col-name {
+        background: #eef2ea;
+        text-align: center;
+        z-index: 3;
+    }
+
+    .att-table .col-role {
+        min-width: 135px;
+        text-align: left;
+        padding-left: 8px;
+        padding-right: 8px;
+        color: #52675d;
+    }
+
+    .att-table thead .col-role {
+        text-align: center;
+        color: #193f35;
+    }
+
+    .att-table .col-day {
+        min-width: 31px;
+        width: 31px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .att-table .col-index-row th {
+        background: #f7f9f4;
+        color: #6b7c73;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 4px;
+    }
+
+    .att-table .is-weekend {
+        background: #faf6eb !important;
+    }
+
+    .att-table .val-2 {
+        font-weight: 800;
+        color: #193f35;
+        background: #e3efe6;
+    }
+
+    .att-table .val-1 {
+        font-weight: 600;
+        color: #243d35;
+    }
+
+    .att-table .val-half {
+        font-weight: 700;
+        color: #a17b35;
+        background: #fcf5e3;
+    }
+
+    .att-table .col-sum {
+        min-width: 66px;
+        font-weight: 700;
+        background: #f5f8f2;
+        color: #193f35;
+    }
+
+    .att-table tbody tr:hover td {
+        background-color: #f4f7f1;
+    }
+
+    .att-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 12px;
+        font-size: 12px;
+        color: #52675d;
+    }
+
+    .att-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .att-legend-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 20px;
+        border: 1px solid #d5dbd0;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    @@media print {
+        .no-print, .sidebar, .topbar { display: none !important; }
+        .main-content { margin: 0 !important; padding: 0 !important; }
+        .att-table-wrap { overflow: visible; border: none; }
+        .att-table { min-width: 0; font-size: 10px; }
+        .att-table .col-tt, .att-table .col-name { position: static; }
+    }
+</style>
+
+<div class="page-header no-print">
+    <div>
+        <h1 class="page-title"><i class="bi bi-calendar-check"></i> Báo cáo chấm công</h1>
+        <p class="page-subtitle">Bảng chấm công tháng @Model.SelectedMonth/@Model.SelectedYear dành cho Nhân viên Sản xuất (tổng hợp từ lịch phân công ca).</p>
+    </div>
+    <div class="page-actions">
+        <button type="button" class="btn btn-outline" onclick="window.print()">
+            <i class="bi bi-printer"></i> In bảng chấm công
+        </button>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+    <div class="card-body">
+        <div class="att-toolbar no-print">
+            <form method="get" class="att-filter-form">
+                <label for="inp-month" style="font-size: 13px; font-weight: 700; color: #243d35; margin: 0;">Chọn tháng:</label>
+                <input type="month" id="inp-month" name="Month" value="@Model.MonthInputValue" class="form-control" style="width: 170px; font-size: 13px;" onchange="this.form.submit()" />
+                <button type="submit" class="btn btn-primary" style="font-size: 13px;">
+                    <i class="bi bi-search"></i> Xem báo cáo
+                </button>
+            </form>
+            <div style="font-size: 13px; color: #52675d;">
+                Tổng nhân viên: <strong style="color: #193f35;">@Model.Rows.Count</strong>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 12px;">
+            <h2 style="margin: 0; font-size: 17px; font-weight: 800; color: #193f35;">
+                BẢNG CHẤM CÔNG THÁNG @Model.SelectedMonth.ToString("D2")/@Model.SelectedYear
+            </h2>
+            <div style="font-size: 12px; color: #52675d; margin-top: 2px;">Bộ phận: Nhân viên Sản xuất</div>
+        </div>
+
+        <div class="att-table-wrap">
+            <table class="att-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2" class="col-tt">TT</th>
+                        <th rowspan="2" class="col-name">Họ và tên</th>
+                        <th rowspan="2" class="col-role">Cấp bậc, Chức vụ</th>
+                        @foreach (var d in Model.Days)
+                        {
+                            <th class="col-day @(d.IsWeekend ? "is-weekend" : "")">@d.Day</th>
+                        }
+                        <th rowspan="2" class="col-sum" title="Tổng số công (ca) làm việc trong tháng">Tổng công</th>
+                        <th rowspan="2" class="col-sum" title="Số ca làm đủ">Ca đủ</th>
+                        <th rowspan="2" class="col-sum" title="Số ca làm nửa ca rồi nghỉ (0,5)">Nửa ca</th>
+                        <th rowspan="2" class="col-sum" title="Số ca nghỉ phép cả ca">Nghỉ (P)</th>
+                    </tr>
+                    <tr>
+                        @foreach (var d in Model.Days)
+                        {
+                            <th class="col-day @(d.IsWeekend ? "is-weekend" : "")">@d.WeekdayShort</th>
+                        }
+                    </tr>
+                    <tr class="col-index-row">
+                        <th class="col-tt">1</th>
+                        <th class="col-name">2</th>
+                        <th class="col-role">3</th>
+                        @{ var colIdx = 4; }
+                        @foreach (var _ in Model.Days)
+                        {
+                            <th>@(colIdx++)</th>
+                        }
+                        <th>@(colIdx++)</th>
+                        <th>@(colIdx++)</th>
+                        <th>@(colIdx++)</th>
+                        <th>@(colIdx++)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="@(7 + Model.DaysInMonth)" style="padding: 24px; color: #7a887f;">
+                                Chưa có nhân viên sản xuất nào trong hệ thống.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        var stt = 1;
+                        @foreach (var row in Model.Rows)
+                        {
+                            <tr>
+                                <td class="col-tt">@(stt++)</td>
+                                <td class="col-name">@row.FullName</td>
+                                <td class="col-role">@row.RoleLabel</td>
+                                @foreach (var d in Model.Days)
+                                {
+                                    var hasVal = row.DailyCredits.TryGetValue(d.Day, out var credit) && credit > 0m;
+                                    var cellCls = hasVal
+                                        ? (credit >= 2m ? "val-2" : (credit % 1m != 0m ? "val-half" : "val-1"))
+                                        : (d.IsWeekend ? "is-weekend" : "");
+                                    <td class="col-day @cellCls">
+                                        @(hasVal ? FormatCredit(credit) : "")
+                                    </td>
+                                }
+                                <td class="col-sum">@FormatCredit(row.TotalCredits)</td>
+                                <td class="col-sum" style="font-weight: 600;">@row.FullShiftCount</td>
+                                <td class="col-sum" style="font-weight: 600; color: #a17b35;">@row.HalfShiftCount</td>
+                                <td class="col-sum" style="font-weight: 600; color: #94473e;">@row.AbsentShiftCount</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="att-legend">
+            <span class="att-legend-item"><span class="att-legend-box val-2">2</span> Làm 2 ca trong ngày</span>
+            <span class="att-legend-item"><span class="att-legend-box val-1">1</span> Làm 1 ca trong ngày</span>
+            <span class="att-legend-item"><span class="att-legend-box val-half">0,5</span> Làm nửa ca rồi nghỉ giữa ca</span>
+            <span class="att-legend-item"><span class="att-legend-box is-weekend"></span> Thứ 7 / Chủ nhật</span>
+        </div>
+    </div>
+</div>

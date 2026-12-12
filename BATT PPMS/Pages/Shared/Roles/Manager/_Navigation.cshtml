@@ -45,4 +45,7 @@
     <a class="nav-item @(shiftReportActive ? "active" : "")" asp-page="/ShiftReports/Daily" aria-current="@(shiftReportActive ? "page" : null)">
         <i class="bi bi-clipboard-data" aria-hidden="true"></i><span>Báo cáo theo ngày xuất</span>
     </a>
+    <a class="nav-item @(ap == "Attendance" ? "active" : "")" href="/Personnel/Attendance">
+        <i class="bi bi-calendar-check" aria-hidden="true"></i><span>Báo cáo chấm công</span>
+    </a>
 </div>

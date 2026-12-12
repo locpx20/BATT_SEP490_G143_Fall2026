@@ -260,10 +260,21 @@
                 const alreadyInThisShift = sameDay.some(row => row.shift === shift)
                     || selectedWorkerInputs.some(other => other !== input
                         && other.closest('[data-plan-shift]').dataset.planShift === shift);
+                const prevDayShifts = new Set(relevant.filter(row => row.date < date.value).map(row => row.shift));
+                const nextDayCa1 = relevant.some(row => row.date > date.value && row.shift === 'Ca 1');
                 const maxShiftsReached = workerShifts.size >= 2 && !alreadyInThisShift;
-                input.disabled = maxShiftsReached;
-                option.classList.toggle('is-shift-limit', maxShiftsReached);
+                const mustRestCa1 = shift === 'Ca 1' && prevDayShifts.size >= 2;
+                const blocksNextDayCa1 = workerShifts.size >= 1 && !alreadyInThisShift && nextDayCa1;
+                const isBlocked = maxShiftsReached || mustRestCa1 || blocksNextDayCa1;
+                input.disabled = isBlocked;
+                if (isBlocked && input.checked) {
+                    input.checked = false;
+                    refresh(picker);
+                }
+                option.classList.toggle('is-shift-limit', isBlocked);
                 if (maxShiftsReached) messages.add('Đã đủ 2 ca trong ngày, không thể chọn thêm ca này.');
+                if (mustRestCa1) messages.add('Đã làm đủ 2 ca ngày hôm trước, phải nghỉ Ca 1 hôm nay (không thể chọn).');
+                if (blocksNextDayCa1) messages.add('Đã có lịch Ca 1 ngày mai, không thể phân công đủ 2 ca hôm nay.');
                 const assignedElsewhere = sameDay.filter(row => row.shift !== shift
                     || row.stage?.toLocaleLowerCase('vi') !== stage?.toLocaleLowerCase('vi'));
                 if (assignedElsewhere.length) {
@@ -445,6 +456,7 @@
                     form.querySelector('.labor-form-body').prepend(message);
                 }
                 message.textContent = 'Không thể lưu phân công. Vui lòng kiểm tra lại và thử lại.';
+                message.scrollIntoView({ block: 'nearest' });
             }
         });
     }

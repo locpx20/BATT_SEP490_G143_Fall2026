@@ -70,6 +70,8 @@
             var scheduled = !editing && Model.ExistingCreateShifts.Contains(shift, StringComparer.OrdinalIgnoreCase);
             var expired = !editing && Model.ExpiredCreateShifts.Contains(shift, StringComparer.OrdinalIgnoreCase);
             var mode = editing ? shiftInput.Mode ?? PersonnelIndexModel.ShiftMode.Work : shiftInput.SelectedMode;
+            var cannotMarkOffWhileActive = editing && !Model.EditingShiftAlreadyOff
+                && Model.IsShiftInProgress(Model.NewPlanDate, shift);
             var workersByStage = shiftInput.StaffByStage;
             <section class="labor-form-shift" aria-labelledby="labor-form-shift-@i" data-plan-shift="@shift">
                 @if (!editing) {
@@ -98,8 +100,11 @@
                                 <option value="" hidden selected="@(mode == PersonnelIndexModel.ShiftMode.Skip)">Chọn lịch ca</option>
                             }
                             <option value="Work" selected="@(mode == PersonnelIndexModel.ShiftMode.Work)">Phân công</option>
-                            <option value="Off" selected="@(mode == PersonnelIndexModel.ShiftMode.Off)" disabled="@(Model.NewPlanDate != today)">Nghỉ</option>
+                            <option value="Off" selected="@(mode == PersonnelIndexModel.ShiftMode.Off)" disabled="@cannotMarkOffWhileActive">Nghỉ</option>
                         </select>
+                        @if (cannotMarkOffWhileActive) {
+                            <small class="labor-shift-active-note">Ca đang diễn ra, không thể chuyển sang nghỉ.</small>
+                        }
                     </div>
                 </header>
                 <fieldset class="labor-form-fields" data-plan-fields aria-labelledby="labor-form-shift-@i" hidden="@(scheduled || expired)" disabled="@(scheduled || expired)">

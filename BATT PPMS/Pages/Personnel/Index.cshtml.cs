@@ -36,6 +36,7 @@ namespace BATT_PPMS.Pages.Personnel
 
         public bool CanCreatePlan { get; set; }
         public bool IsEditingPlan => !string.IsNullOrEmpty(EditShift);
+        public bool EditingShiftAlreadyOff { get; private set; }
         public IReadOnlyList<string> ExistingCreateShifts { get; private set; } = [];
         public IReadOnlyList<string> ExpiredCreateShifts { get; private set; } = [];
         public List<PersonnelAssignment> ShiftWorkers { get; private set; } = [];
@@ -113,6 +114,14 @@ namespace BATT_PPMS.Pages.Personnel
             return "Assigned";
         }
         public DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        public bool IsShiftInProgress(DateOnly day, string shift)
+        {
+            if (day != Today || !ProductionShifts.Contains(shift)) return false;
+            var now = ProductionFlow.Now;
+            return now >= ShiftStart(day, shift)
+                && ProductionFlow.ShiftEnd(day, shift) is DateTime end
+                && now < end;
+        }
         public bool CanReportAbsenceFor(DateOnly day, string? shift) => day == Today
             || (shift == "Ca 3" && day == Today.AddDays(-1) && ProductionFlow.Now < day.AddDays(1).ToDateTime(new TimeOnly(6, 0)));
         public bool CanSubmitAbsenceFor(DateOnly day, string? shift) => shift != null
@@ -661,6 +670,7 @@ namespace BATT_PPMS.Pages.Personnel
                 .GroupBy(a => a.StaffId).Select(g => g.First()).ToList();
             var projection = await _context.ShiftProductionPlans.AsNoTracking()
                 .SingleOrDefaultAsync(p => p.PlanDate == day && p.Shift == shift);
+            EditingShiftAlreadyOff = projection?.IsDayOff == true;
             if (assignments.Count == 0 && projection == null)
                 return PlanEditUnavailable(day, "Ca này chưa có lịch để chỉnh sửa.");
 
@@ -873,6 +883,8 @@ namespace BATT_PPMS.Pages.Personnel
             Create = !IsEditingPlan;
             CanCreatePlan = true;
             ErrorMessage = message;
+            EditingShiftAlreadyOff = IsEditingPlan && await _context.ShiftProductionPlans.AsNoTracking()
+                .AnyAsync(plan => plan.PlanDate == NewPlanDate && plan.Shift == EditShift && plan.IsDayOff);
             ShiftInputs = Enumerable.Range(0, IsEditingPlan ? 1 : ProductionShifts.Count)
                 .Select(i => ShiftInputs.ElementAtOrDefault(i) ?? new ShiftInput()).ToList();
             var assignedStaff = IsEditingPlan
@@ -905,7 +917,7 @@ namespace BATT_PPMS.Pages.Personnel
         {
             if (input.Note?.Length > 1000) return $"Ghi chú của {shift} tối đa 1.000 ký tự.";
             if (input.IsDayOff)
-                return NewPlanDate == Today ? null : "Chỉ được đánh dấu nghỉ cho ca của ngày hôm nay.";
+                return NewPlanDate >= Today ? null : "Chỉ được đánh dấu nghỉ cho ngày hôm nay hoặc ngày trong tương lai.";
             if (!DailyMaterialPlanning.ValidQuantity(input.ExpectedMaterialKg ?? 0))
                 return $"{shift} cần khối lượng nguyên liệu và thành phẩm lớn hơn 0 kg, tối đa 2 chữ số thập phân.";
             input.ExpectedFinishedKg = decimal.Round(input.ExpectedMaterialKg!.Value * 4m / 9m, 2, MidpointRounding.AwayFromZero);
@@ -1120,6 +1132,8 @@ namespace BATT_PPMS.Pages.Personnel
                     .SingleOrDefaultAsync(p => p.PlanDate == day && p.Shift == shift);
                 if (assignments.Count == 0 && projection == null)
                     return PlanEditUnavailable(day, "Ca này chưa có lịch để chỉnh sửa.");
+                if (input.IsDayOff && projection?.IsDayOff != true && IsShiftInProgress(day, shift))
+                    throw new ProductionFlowException($"Không thể chuyển {shift} sang nghỉ khi ca đang diễn ra.");
                 var proposedWorkerShifts = input.IsDayOff
                     ? Enumerable.Empty<(int StaffId, string Shift)>()
                     : input.StaffByStage.SelectMany(ids => ids.Select(id => (StaffId: id, Shift: shift)));

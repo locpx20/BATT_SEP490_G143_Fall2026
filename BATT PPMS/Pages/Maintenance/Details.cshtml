@@ -566,10 +566,11 @@
                                 </select>
                             </div>
                             <div class="col-6">
-                                <label class="form-label" style="font-size: 12px; font-weight: 700; color: #243d35;">Hạn hoàn thành</label>
-                                <input type="date" name="dueDate" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")"
-                                       value="@(it.DueDate.HasValue && it.DueDate.Value.Date >= DateTime.Today ? it.DueDate.Value.ToString("yyyy-MM-dd") : "")"
+                                <label class="form-label" for="assignDueDate" style="font-size: 12px; font-weight: 700; color: #243d35;">Hạn hoàn thành</label>
+                                <input type="date" name="dueDate" id="assignDueDate" class="form-control" min="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")"
+                                       value="@(it.DueDate.HasValue && it.DueDate.Value.Date > DateTime.Today ? it.DueDate.Value.ToString("yyyy-MM-dd") : "")"
                                        style="font-size: 13px; border-radius: 10px;" />
+                                <div id="assignDueDateError" class="text-danger" style="font-size: 11.5px; margin-top: 4px; display: none;">Hạn hoàn thành phải là ngày trong tương lai (từ ngày mai trở đi).</div>
                             </div>
                         </div>
                         <div class="mb-1">
@@ -768,11 +769,15 @@
         (function () {
             // ---- Validation hiển thị text lỗi dưới field (thay browser tooltip) ----
 
-            // assignModal: select nhân viên bắt buộc
+            // assignModal: select nhân viên bắt buộc + hạn hoàn thành phải ở tương lai
             var assignForm = document.querySelector('#assignModal form');
             if (assignForm) {
                 var staffSelect = document.getElementById('assignedStaffId');
                 var staffError = document.getElementById('assignedStaffError');
+                var dueDateInput = document.getElementById('assignDueDate');
+                var dueDateError = document.getElementById('assignDueDateError');
+                var minDueDate = dueDateInput ? dueDateInput.getAttribute('min') : '';
+
                 if (staffSelect && staffError) {
                     staffSelect.addEventListener('change', function () {
                         if (staffSelect.value) {
@@ -780,15 +785,31 @@
                             staffError.style.display = 'none';
                         }
                     });
-                    assignForm.addEventListener('submit', function (e) {
-                        if (!staffSelect.value) {
-                            e.preventDefault();
-                            staffSelect.style.borderColor = '#dc3545';
-                            staffError.style.display = 'block';
-                            staffSelect.focus();
+                }
+                if (dueDateInput && dueDateError) {
+                    dueDateInput.addEventListener('change', function () {
+                        if (!dueDateInput.value || !minDueDate || dueDateInput.value >= minDueDate) {
+                            dueDateInput.style.borderColor = '';
+                            dueDateError.style.display = 'none';
                         }
                     });
                 }
+                assignForm.addEventListener('submit', function (e) {
+                    var invalid = false;
+                    if (staffSelect && staffError && !staffSelect.value) {
+                        e.preventDefault();
+                        staffSelect.style.borderColor = '#dc3545';
+                        staffError.style.display = 'block';
+                        staffSelect.focus();
+                        invalid = true;
+                    }
+                    if (dueDateInput && dueDateError && dueDateInput.value && minDueDate && dueDateInput.value < minDueDate) {
+                        e.preventDefault();
+                        dueDateInput.style.borderColor = '#dc3545';
+                        dueDateError.style.display = 'block';
+                        if (!invalid) dueDateInput.focus();
+                    }
+                });
             }
 
             // rejectModal: textarea lý do bắt buộc

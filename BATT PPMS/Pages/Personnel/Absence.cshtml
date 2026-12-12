@@ -25,12 +25,11 @@
                 @if (!string.IsNullOrWhiteSpace(Model.CurrentRequestRejectionReason)) { <span> · Lý do: @Model.CurrentRequestRejectionReason</span> }
             </p>
         </header>
-        @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage)) { <p class="staff-schedule-notice" role="status">@Model.SuccessMessage</p> }
         @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <p class="staff-schedule-error" role="alert">@Model.ErrorMessage</p> }
         <form id="absence-submit-form" method="post" asp-page-handler="Submit" class="absence-page-form" data-absence-status-url="@Url.Page("./Absence", "Status")">
             <input type="hidden" asp-for="ReturnUrl" />
             <div class="staff-absence-context">
-                <span><strong>Nhân viên:</strong> @Model.WorkerName</span>
+                <span><strong>Người báo nghỉ:</strong> @Model.WorkerName</span>
                 <span><strong>Bộ phận:</strong> @Model.RoleLabel</span>
             </div>
             <div class="absence-page-grid">
@@ -64,7 +63,7 @@
             @if (!string.IsNullOrWhiteSpace(Model.ReturnUrl) && Url.IsLocalUrl(Model.ReturnUrl)) {
                 <a class="staff-schedule-link" href="@Model.ReturnUrl">Quay lại</a>
             }
-            <button class="staff-absence-submit" type="submit" form="absence-submit-form" disabled="@Model.HasSubmittedCurrentRequest"><i class="bi bi-send" aria-hidden="true"></i> @(Model.HasSubmittedCurrentRequest ? "Đã gửi báo nghỉ" : "Gửi báo nghỉ")</button>
+            <button class="staff-absence-submit" type="submit" form="absence-submit-form" disabled="@(Model.HasSubmittedCurrentRequest || !Model.CanSubmitForSelectedShift)"><i class="bi bi-send" aria-hidden="true"></i> @(Model.HasSubmittedCurrentRequest ? "Đã gửi báo nghỉ" : !Model.CanSubmitForSelectedShift ? "Ca đã kết thúc" : "Gửi báo nghỉ")</button>
             <button class="staff-absence-cancel" type="submit" form="absence-cancel-form" hidden="@(!Model.HasCancellableCurrentRequest)"><i class="bi bi-x-circle" aria-hidden="true"></i> Hủy báo nghỉ</button>
         </div>
     </section>
@@ -125,14 +124,16 @@
                     status.textContent = data.statusText || '';
                     if (data.rejectionReason) status.textContent += ` · Lý do: ${data.rejectionReason}`;
                     status.hidden = false;
-                    submit.disabled = Boolean(data.locked);
+                    submit.disabled = Boolean(data.locked || !data.canSubmit);
                     if (cancelForm?.querySelector('[name="shiftDate"]')) cancelForm.querySelector('[name="shiftDate"]').value = date.value;
                     if (cancelForm?.querySelector('[name="shift"]')) cancelForm.querySelector('[name="shift"]').value = shift.value;
                     if (cancelForm?.querySelector('[name="returnUrl"]')) cancelForm.querySelector('[name="returnUrl"]').value = document.querySelector('input[name="ReturnUrl"]')?.value || '';
                     if (cancelButton) cancelButton.hidden = !data.canCancel;
                     submit.innerHTML = data.locked
                         ? '<i class="bi bi-check-circle" aria-hidden="true"></i> Đã gửi báo nghỉ'
-                        : '<i class="bi bi-send" aria-hidden="true"></i> Gửi báo nghỉ';
+                        : !data.canSubmit
+                            ? '<i class="bi bi-clock" aria-hidden="true"></i> Ca đã kết thúc'
+                            : '<i class="bi bi-send" aria-hidden="true"></i> Gửi báo nghỉ';
                 } catch (error) {
                     if (error.name !== 'AbortError') {
                         status.textContent = 'Không kiểm tra được trạng thái báo nghỉ. Vui lòng tải lại trang.';
@@ -144,6 +145,7 @@
             };
             date?.addEventListener('change', loadRequestStatus);
             shift?.addEventListener('change', loadRequestStatus);
+            loadRequestStatus();
         })();
     </script>
 }

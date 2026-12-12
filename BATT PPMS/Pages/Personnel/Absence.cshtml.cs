@@ -18,7 +18,8 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
         RoleConstants.WarehouseStaff,
         RoleConstants.QCStaff,
         RoleConstants.MaintenanceStaff,
-        RoleConstants.PurchasingStaff
+        RoleConstants.PurchasingStaff,
+        RoleConstants.Manager
     ];
     private static readonly string[] SingleSubmissionRoles =
     [
@@ -36,6 +37,11 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
     [BindProperty] public string? Reason { get; set; }
     [BindProperty(SupportsGet = true)] public string? ReturnUrl { get; set; }
     public string WorkerName => CurrentFullName;
+    public bool CanSubmitForSelectedShift => IndexModel.ProductionShifts.Contains(Shift)
+        && ProductionFlow.ShiftEnd(ShiftDate, Shift) is DateTime end
+        && ProductionFlow.Now < end;
+    private string ReviewerTitle => IsManager ? "giám đốc" : "quản lý";
+    private string PendingReviewInstruction => $"Yêu cầu sẽ được gửi đến {ReviewerTitle} để duyệt.";
     public string? CurrentRequestStatusText { get; private set; }
     public string? CurrentRequestStatus { get; private set; }
     public string? CurrentRequestRejectionReason { get; private set; }
@@ -48,6 +54,7 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
         RoleConstants.QCStaff => "Nhân viên QC",
         RoleConstants.MaintenanceStaff => "Nhân viên bảo trì",
         RoleConstants.PurchasingStaff => "Nhân viên thu mua",
+        RoleConstants.Manager => "Quản lý vận hành",
         _ => CurrentRoleName
     };
 
@@ -76,13 +83,18 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
         {
             var request = await _context.ShiftWorkerAbsences.AsNoTracking().SingleOrDefaultAsync(item =>
                 item.WorkerId == CurrentUserId && item.ShiftDate == requested && item.Shift == shift);
+            var shiftEnd = ProductionFlow.ShiftEnd(requested, shift);
+            var shiftOpen = shiftEnd.HasValue && ProductionFlow.Now < shiftEnd.Value;
             return new JsonResult(new
             {
                 found = request != null,
                 locked = request != null && (request.Status is "Pending" or "Approved"
                     || IsSingleSubmissionRole() && request.Status == "Rejected"),
+                canSubmit = shiftOpen,
                 canCancel = request is { Status: "Pending" or "Approved" },
-                statusText = request == null ? "Yêu cầu sẽ được gửi đến quản lý để duyệt." : StatusText(request.Status),
+                statusText = request == null
+                    ? shiftOpen ? PendingReviewInstruction : "Ca làm việc đã kết thúc, không thể gửi báo nghỉ."
+                    : StatusText(request.Status),
                 status = request?.Status,
                 rejectionReason = request?.RejectionReason
             });
@@ -100,7 +112,8 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
             var request = await _context.ShiftWorkerAbsences.AsNoTracking().SingleOrDefaultAsync(item =>
                 item.WorkerId == CurrentUserId && item.ShiftDate == ShiftDate && item.Shift == Shift);
             CurrentRequestStatusText = request == null
-                ? "Yêu cầu sẽ được gửi đến quản lý để duyệt."
+                ? CanSubmitForSelectedShift ? PendingReviewInstruction
+                    : "Ca làm việc đã kết thúc, không thể gửi báo nghỉ."
                 : StatusText(request.Status);
             if (request != null)
             {
@@ -119,9 +132,9 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
 
     private bool IsSingleSubmissionRole() => SingleSubmissionRoles.Contains(CurrentRoleName, StringComparer.OrdinalIgnoreCase);
 
-    private static string StatusText(string status) => status switch
+    private string StatusText(string status) => status switch
     {
-        "Pending" => "Yêu cầu báo nghỉ của ca này đang chờ được duyệt.",
+        "Pending" => $"Yêu cầu báo nghỉ của ca này đang chờ {ReviewerTitle} duyệt.",
         "Approved" => "Yêu cầu báo nghỉ của ca này đã được duyệt.",
         "Rejected" => "Yêu cầu báo nghỉ của ca này đã bị từ chối.",
         "Cancelled" => "Yêu cầu báo nghỉ của ca này đã được hủy.",
@@ -146,6 +159,8 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
 
             var start = ShiftDate.ToDateTime(StartTime(Shift));
             var end = ProductionFlow.ShiftEnd(ShiftDate, Shift);
+            if (end is null || ProductionFlow.Now >= end.Value)
+                throw new ProductionFlowException("Ca làm việc đã kết thúc, không thể gửi báo nghỉ.");
             var note = InputValidator.Clean(Reason);
             if (string.IsNullOrWhiteSpace(note) || note.Length > 1000)
                 throw new ProductionFlowException("Nhập lý do báo nghỉ, tối đa 1.000 ký tự.");
@@ -161,8 +176,8 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
             if (existing != null && existing.Status != "Cancelled" && IsSingleSubmissionRole())
                 throw new ProductionFlowException("Bạn đã gửi báo nghỉ cho ca này, không thể gửi thêm lần nữa.");
             if (existing is { Status: not ("Rejected" or "Cancelled") })
-                throw new ProductionFlowException(existing.Status == "Pending"
-                    ? "Yêu cầu báo nghỉ này đang chờ quản lý duyệt."
+                    throw new ProductionFlowException(existing.Status == "Pending"
+                    ? $"Yêu cầu báo nghỉ này đang chờ {ReviewerTitle} duyệt."
                     : "Yêu cầu báo nghỉ của ca này đã được duyệt.");
             if (existing is null)
             {
@@ -187,7 +202,7 @@ public class AbsenceModel(AppDbContext context) : BasePageModel
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            SuccessMessage = "Đã gửi báo nghỉ, đang chờ quản lý duyệt.";
+            SuccessMessage = $"Đã gửi báo nghỉ, đang chờ {ReviewerTitle} duyệt.";
             return RedirectAfterPost();
         }
         catch (ProductionFlowException ex) { error = ex.Message; }

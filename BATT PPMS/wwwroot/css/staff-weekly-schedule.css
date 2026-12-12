@@ -105,6 +105,14 @@
 .absence-review-field-error { color: #a13f35; font-size: 13px; font-weight: 500; }
 .absence-review-form input[aria-invalid="true"] { border-color: #bd5146; outline-color: #bd5146; }
 .absence-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.absence-review-page > .labor-header h1 { display: flex; align-items: center; gap: 12px; }
+.absence-review-page .absence-review-card { column-gap: 28px; padding: 20px; }
+.absence-review-page .absence-review-summary { line-height: 1.6; }
+.absence-review-page .absence-review-summary p { margin: 9px 0; }
+.absence-review-page .absence-review-form { gap: 14px; }
+.absence-review-page .absence-review-form label { gap: 8px; line-height: 1.5; }
+.absence-review-page .absence-review-actions { gap: 12px; margin-top: 2px; }
+.absence-review-page .absence-review-actions .labor-button { gap: 10px; padding-inline: 20px; }
 .absence-review-reject { border-color: #d7aaa2; color: #9b463b; }
 .absence-review-reject:hover { background: #fcf0ed; }
 .manager-absence-dialog { width: min(900px, calc(100vw - 32px)) !important; max-width: calc(100vw - 32px); max-height: min(820px, calc(100dvh - 32px)); }

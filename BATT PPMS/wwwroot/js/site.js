@@ -1,4 +1,4 @@
-// BATT PPMS - Main JS
+// BATT PMS - Main JS
 // Sidebar toggle
 document.addEventListener('DOMContentLoaded', function () {
     const toggle = document.getElementById('sidebarToggle');

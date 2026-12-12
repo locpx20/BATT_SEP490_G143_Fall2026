@@ -11,16 +11,23 @@ namespace BATT_PPMS.Pages.ExportSlips
     /// </summary>
     public class DetailModel : BasePageModel
     {
-        private readonly ProductionManagementDbContext _context;
+        private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+        private const long MaxImageBytes = 10 * 1024 * 1024;
+        private const int MaxImagePathLength = 300;
 
-        public DetailModel(ProductionManagementDbContext context)
+        private readonly ProductionManagementDbContext _context;
+        private readonly IWebHostEnvironment _env;
+
+        public DetailModel(ProductionManagementDbContext context, IWebHostEnvironment env)
         {
             _context = context;
+            _env = env;
         }
 
         public ExportSlip Slip { get; private set; } = null!;
 
         public bool CanComplete => IsWarehouseStaff && Slip.Status == ExportSlipStatus.Processing;
+        public bool CanUploadSignedSlip => IsWarehouseStaff;
 
         [TempData]
         public string? SuccessMessage { get; set; }
@@ -132,6 +139,99 @@ namespace BATT_PPMS.Pages.ExportSlips
 
             SuccessMessage = $"Đã hoàn thành phiếu {slip.SlipCode}; kho thành phẩm đã được cập nhật.";
             return RedirectToPage(new { id });
+        }
+
+        public async Task<IActionResult> OnPostUploadSignedImageAsync(int id, List<IFormFile>? signedImages)
+        {
+            var check = RequireRole(RoleConstants.WarehouseStaff);
+            if (check != null) return check;
+
+            var slip = await _context.ExportSlips.FirstOrDefaultAsync(s => s.SlipId == id);
+            if (slip == null) return NotFound();
+
+            var files = signedImages?.Where(f => f.Length > 0).ToList() ?? new List<IFormFile>();
+            if (files.Count == 0)
+                return Fail(id, "Vui lòng chọn ít nhất một ảnh phiếu xuất kho có chữ ký.");
+
+            foreach (var file in files)
+            {
+                if (file.Length > MaxImageBytes)
+                    return Fail(id, $"Ảnh \"{file.FileName}\" không được vượt quá 10 MB.");
+                var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+                if (!AllowedImageExtensions.Contains(ext) || !(file.ContentType?.StartsWith("image/") ?? false))
+                    return Fail(id, $"Ảnh \"{file.FileName}\" phải là tệp JPG, PNG hoặc WEBP.");
+            }
+
+            var existing = string.IsNullOrWhiteSpace(slip.ImagePath)
+                ? new List<string>()
+                : slip.ImagePath.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+            var dir = Path.Combine(_env.WebRootPath, "uploads", "export-slips");
+            Directory.CreateDirectory(dir);
+
+            var added = new List<string>();
+            foreach (var file in files)
+            {
+                var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+                var name = $"signed_{Guid.NewGuid():N}"[..15] + ext;
+                var relPath = $"/uploads/export-slips/{name}";
+                var candidate = string.Join(";", existing.Concat(added).Append(relPath));
+                if (candidate.Length > MaxImagePathLength)
+                {
+                    DeleteFiles(added);
+                    return Fail(id, "Số lượng ảnh đã đạt giới hạn lưu trữ. Vui lòng xoá bớt ảnh phiếu cũ trước khi tải thêm.");
+                }
+
+                await using (var stream = System.IO.File.Create(Path.Combine(dir, name)))
+                    await file.CopyToAsync(stream);
+                added.Add(relPath);
+            }
+
+            slip.ImagePath = string.Join(";", existing.Concat(added));
+            await _context.SaveChangesAsync();
+
+            SuccessMessage = $"Đã lưu {added.Count} ảnh phiếu xuất kho có chữ ký cho {slip.SlipCode}.";
+            return RedirectToPage(new { id });
+        }
+
+        public async Task<IActionResult> OnPostDeleteSignedImageAsync(int id, string? imagePath)
+        {
+            var check = RequireRole(RoleConstants.WarehouseStaff);
+            if (check != null) return check;
+
+            var slip = await _context.ExportSlips.FirstOrDefaultAsync(s => s.SlipId == id);
+            if (slip == null) return NotFound();
+
+            if (string.IsNullOrWhiteSpace(imagePath) || string.IsNullOrWhiteSpace(slip.ImagePath))
+                return RedirectToPage(new { id });
+
+            var fileName = Path.GetFileName(imagePath);
+            if (!fileName.StartsWith("signed_", StringComparison.OrdinalIgnoreCase))
+                return Fail(id, "Không thể xoá ảnh này.");
+
+            var existing = slip.ImagePath
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            if (existing.Remove(imagePath))
+            {
+                slip.ImagePath = existing.Count > 0 ? string.Join(";", existing) : null;
+                await _context.SaveChangesAsync();
+                DeleteFiles(new[] { imagePath });
+                SuccessMessage = "Đã xoá ảnh phiếu xuất kho có chữ ký.";
+            }
+
+            return RedirectToPage(new { id });
+        }
+
+        private void DeleteFiles(IEnumerable<string> relativePaths)
+        {
+            foreach (var path in relativePaths)
+            {
+                if (string.IsNullOrEmpty(path)) continue;
+                var full = Path.Combine(_env.WebRootPath, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                if (System.IO.File.Exists(full)) System.IO.File.Delete(full);
+            }
         }
 
         private IActionResult Fail(int id, string message)

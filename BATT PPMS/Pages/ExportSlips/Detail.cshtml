@@ -208,15 +208,134 @@
     </div>
 </div>
 
-<!-- KHỐI ẢNH CỦA XE (CHỈ HIỂN THỊ TRÊN MÀN HÌNH WEB, ẨN KHI IN) -->
-@if (!string.IsNullOrEmpty(s.ImagePath))
+<!-- KHỐI ẢNH PHIẾU ĐÃ KÝ & ẢNH CỦA XE (CHỈ HIỂN THỊ TRÊN MÀN HÌNH WEB, ẨN KHI IN) -->
+@{
+    var allImages = string.IsNullOrEmpty(s.ImagePath)
+        ? Array.Empty<string>()
+        : s.ImagePath.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var signedImages = allImages
+        .Where(p => System.IO.Path.GetFileName(p).StartsWith("signed_", StringComparison.OrdinalIgnoreCase))
+        .ToArray();
+    var vehicleImages = allImages
+        .Where(p => !System.IO.Path.GetFileName(p).StartsWith("signed_", StringComparison.OrdinalIgnoreCase))
+        .ToArray();
+}
+
+@if (Model.CanUploadSignedSlip || signedImages.Length > 0)
 {
-    var images = s.ImagePath.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     <div class="card no-print" style="margin-bottom:20px;">
-        <div class="card-header"><h3 class="card-title"><i class="bi bi-camera"></i> Ảnh thực tế của xe lấy hàng (@images.Length ảnh)</h3></div>
+        <div class="card-header">
+            <h3 class="card-title"><i class="bi bi-pen"></i> Ảnh phiếu xuất kho có chữ ký (@signedImages.Length ảnh)</h3>
+        </div>
+        <div class="card-body">
+            @if (signedImages.Length > 0)
+            {
+                <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:@(Model.CanUploadSignedSlip ? "16px" : "0");">
+                    @foreach (var img in signedImages)
+                    {
+                        <div style="position:relative;display:inline-block;">
+                            <a href="@img" target="_blank" rel="noopener" title="Bấm để xem ảnh gốc">
+                                <img src="@img" alt="Ảnh phiếu có chữ ký @s.SlipCode" style="max-width:280px;max-height:210px;object-fit:cover;border-radius:8px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,0.06);" />
+                            </a>
+                            @if (Model.CanUploadSignedSlip)
+                            {
+                                <form method="post" asp-page-handler="DeleteSignedImage" asp-route-id="@s.SlipId" style="position:absolute;top:8px;right:8px;margin:0;">
+                                    <input type="hidden" name="imagePath" value="@img" />
+                                    <button type="submit" title="Xoá ảnh này" style="width:26px;height:26px;border-radius:50%;border:none;background:rgba(0,0,0,0.68);color:#fff;font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
+                                </form>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p style="margin:0 0 12px;color:var(--text-secondary,#52675d);font-size:13px;">Chưa có ảnh phiếu xuất kho có chữ ký. Sau khi in phiếu và ký nhận đầy đủ, thủ kho tải ảnh lên để lưu trữ.</p>
+            }
+
+            @if (Model.CanUploadSignedSlip)
+            {
+                <form method="post" asp-page-handler="UploadSignedImage" asp-route-id="@s.SlipId" enctype="multipart/form-data">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                        <input type="file" name="signedImages" id="inp-signed-slip-images" class="form-control" multiple accept="image/jpeg,image/png,image/webp" style="max-width:420px;font-size:13px;" required />
+                        <button type="submit" class="btn btn-primary" style="font-weight:600;"><i class="bi bi-cloud-upload"></i> Lưu ảnh phiếu đã ký</button>
+                    </div>
+                    <div style="font-size:11.5px;color:#7a887f;margin-top:4px;">Chấp nhận JPG, PNG, WEBP (tối đa 10 MB/ảnh).</div>
+                    <div id="signed-slip-preview-wrap" style="display:none;margin-top:12px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                            <span id="signed-slip-preview-count" style="font-size:12px;font-weight:700;color:var(--primary,#193f35);"></span>
+                            <button type="button" id="signed-slip-clear-btn" class="btn btn-sm btn-outline-secondary" style="font-size:12px;padding:2px 10px;">Xoá lựa chọn</button>
+                        </div>
+                        <div id="signed-slip-preview-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;"></div>
+                    </div>
+                </form>
+                <script>
+                    (function () {
+                        var inp = document.getElementById('inp-signed-slip-images');
+                        var wrap = document.getElementById('signed-slip-preview-wrap');
+                        var grid = document.getElementById('signed-slip-preview-grid');
+                        var countEl = document.getElementById('signed-slip-preview-count');
+                        var clearBtn = document.getElementById('signed-slip-clear-btn');
+                        var urls = [];
+
+                        function clearUrls() {
+                            urls.forEach(function (u) { URL.revokeObjectURL(u); });
+                            urls = [];
+                        }
+
+                        function render() {
+                            clearUrls();
+                            if (!inp || !wrap || !grid) return;
+                            var files = Array.prototype.slice.call(inp.files || []);
+                            grid.innerHTML = '';
+                            if (files.length === 0) {
+                                wrap.style.display = 'none';
+                                if (countEl) countEl.textContent = '';
+                                return;
+                            }
+                            wrap.style.display = 'block';
+                            if (countEl) countEl.textContent = 'Đã chọn ' + files.length + ' ảnh';
+                            files.forEach(function (file) {
+                                var card = document.createElement('div');
+                                card.style.cssText = 'border:1px solid #d9dfd3;border-radius:10px;padding:6px;background:#f8faf7;';
+                                var img = document.createElement('img');
+                                img.alt = file.name;
+                                img.style.cssText = 'width:100%;height:110px;object-fit:cover;border-radius:7px;display:block;background:#fff;';
+                                if (file.type && file.type.indexOf('image/') === 0) {
+                                    var u = URL.createObjectURL(file);
+                                    urls.push(u);
+                                    img.src = u;
+                                }
+                                var nameEl = document.createElement('div');
+                                nameEl.style.cssText = 'font-size:11px;color:#243d35;font-weight:600;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                                nameEl.textContent = file.name;
+                                card.appendChild(img);
+                                card.appendChild(nameEl);
+                                grid.appendChild(card);
+                            });
+                        }
+
+                        if (inp) inp.addEventListener('change', render);
+                        if (clearBtn) {
+                            clearBtn.addEventListener('click', function () {
+                                if (inp) inp.value = '';
+                                render();
+                            });
+                        }
+                    })();
+                </script>
+            }
+        </div>
+    </div>
+}
+
+@if (vehicleImages.Length > 0)
+{
+    <div class="card no-print" style="margin-bottom:20px;">
+        <div class="card-header"><h3 class="card-title"><i class="bi bi-camera"></i> Ảnh thực tế của xe lấy hàng (@vehicleImages.Length ảnh)</h3></div>
         <div class="card-body">
             <div style="display:flex;flex-wrap:wrap;gap:16px;">
-                @foreach (var img in images)
+                @foreach (var img in vehicleImages)
                 {
                     <a href="@img" target="_blank" rel="noopener" title="Bấm để xem ảnh gốc">
                         <img src="@img" alt="Ảnh xe đến lấy hàng @s.SlipCode" style="max-width:280px;max-height:210px;object-fit:cover;border-radius:8px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:transform 0.15s ease;" />

@@ -1,4 +1,4 @@
-/* Phân công lao động dùng bảng màu và kiểu chữ của BATT PPMS. */
+/* Phân công lao động dùng bảng màu và kiểu chữ của BATT PMS. */
 .labor-context { margin: 0 0 20px; padding: 20px; border: 1px solid #cfdfd2; border-radius: 12px; background: #f2f7f2; color: #243d35; }
 .labor-context-message { margin: 12px 0 0; color: #52675d; font-size: 13px; }
 .labor-context-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

@@ -559,8 +559,8 @@ namespace BATT_PPMS.Pages.Maintenance
                 InputValidator.Text(note, "Ghi chú phân công", AssignNoteMax));
             if (error != null) return (null, error);
 
-            if (dueDate.HasValue && dueDate.Value.Date < DateTime.Today)
-                return (null, "Hạn hoàn thành không được trước ngày hôm nay.");
+            if (dueDate.HasValue && dueDate.Value.Date <= DateTime.Today)
+                return (null, "Hạn hoàn thành phải là ngày trong tương lai (từ ngày mai trở đi).");
 
             var staff = await _context.Users
                 .Include(u => u.Role)

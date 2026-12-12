@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="BATT PPMS - Hệ thống Quản lý Sản xuất Nhà máy Viên nén Gỗ" />
-    <title>@ViewData["Title"] - BATT PPMS</title>
+    <meta name="description" content="BATT PMS - Hệ thống Quản lý Sản xuất Nhà máy Viên nén Gỗ" />
+    <title>@ViewData["Title"] - BATT PMS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/topbar-menus.css" asp-append-version="true" />
@@ -86,7 +86,7 @@
         <div class="sidebar-logo-box" aria-label="BATT">BATT</div>
         <div class="sidebar-brand-info">
             <div class="sidebar-brand-row">
-                <span class="brand-name">BATT PPMS</span>
+                <span class="brand-name">BATT PMS</span>
             </div>
         </div>
         <button class="sidebar-close-btn d-lg-none" onclick="closeSidebar()">
@@ -167,7 +167,7 @@
             </button>
             @if (roleName == "Owner")
             {
-                <span class="owner-breadcrumb">BATT PPMS / @ViewData["Title"]</span>
+                <span class="owner-breadcrumb">BATT PMS / @ViewData["Title"]</span>
             }
             else if (!isAdmin && ap != "Profile" && ap != "ChangePassword")
             {

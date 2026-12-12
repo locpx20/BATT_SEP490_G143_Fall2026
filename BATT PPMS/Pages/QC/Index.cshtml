@@ -27,6 +27,8 @@
                             <option value="">Chọn ngày và ca</option>
                             @foreach (var assignment in Model.Assignments) {
                                 <option value="@assignment.AssignmentId" data-lot-prefix="@assignment.LotPrefix" data-next-sequence="@assignment.NextSequence"
+                                        data-consumed-material-kg="@assignment.ConsumedMaterialKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-produced-finished-kg="@assignment.ProducedFinishedKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                         data-recheck-lot="@assignment.RecheckLot" data-recheck-bags="@LotCode.BagCount(assignment.RecheckLot)">
                                     @assignment.AssignmentDate.ToString("dd/MM/yyyy") · @assignment.Shift@(assignment.RecheckLot != null ? " · Kiểm tra lại" : "")
                                 </option>

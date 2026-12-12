@@ -7,13 +7,20 @@ using Microsoft.EntityFrameworkCore;
 namespace BATT_PPMS.Services;
 
 public sealed class ProductionFlowException(string message) : Exception(message);
-public sealed record QcShiftOption(int AssignmentId, DateOnly AssignmentDate, string? Shift, string LotPrefix, string? RecheckLot, int NextSequence);
+public sealed record QcShiftOption(int AssignmentId, DateOnly AssignmentDate, string? Shift, string LotPrefix, string? RecheckLot, int NextSequence,
+    decimal ConsumedMaterialKg = 0, decimal ProducedFinishedKg = 0);
 
 /// <summary>Enforces production handoffs and posts stock exactly once, in one transaction.</summary>
 public sealed class ProductionFlow(ProductionManagementDbContext db)
 {
     public const string ShiftIncidentNotePrefix = "Lý do phát sinh trong ca:";
     public static DateTime Now => DateTime.UtcNow.AddHours(7);
+    public static DateTime? ShiftStart(DateOnly date, string? shift) => LotCode.ShiftNumber(shift) switch {
+        1 => date.ToDateTime(new TimeOnly(6, 0)),
+        2 => date.ToDateTime(new TimeOnly(14, 0)),
+        3 => date.ToDateTime(new TimeOnly(22, 0)),
+        _ => null
+    };
     public static DateTime? ShiftEnd(DateOnly date, string? shift) => LotCode.ShiftNumber(shift) switch {
         1 => date.ToDateTime(new TimeOnly(14, 0)),
         2 => date.ToDateTime(new TimeOnly(22, 0)),
@@ -61,7 +68,9 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     private async Task<HashSet<(DateOnly, string)>> StoppedShifts(int staff, DateOnly[] dates) {
         if (dates.Length == 0) return [];
         try {
-            var rows = await db.ShiftWorkerAbsences.AsNoTracking().Where(a => a.WorkerId == staff && dates.Contains(a.ShiftDate))
+            var rows = await db.ShiftWorkerAbsences.AsNoTracking().Where(a => a.WorkerId == staff
+                    && dates.Contains(a.ShiftDate)
+                    && (a.Status == "Pending" || a.Status == "Approved"))
                 .Select(a => new { a.ShiftDate, a.Shift }).ToListAsync();
             return rows.Select(a => (a.ShiftDate, a.Shift)).ToHashSet();
         } catch (SqlException ex) when (ex.Number == 208) { return []; }
@@ -87,22 +96,44 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
             return [];
 
         var dates = assignments.Select(a => a.AssignmentDate).Distinct().ToArray();
-        var codes = await db.FinishedGoodBatches.AsNoTracking().Where(b => dates.Contains(b.ProductionDate))
-            .Select(b => b.BagNumber).ToListAsync();
+        var materialByShift = await ConsumedMaterialByShiftAsync(dates);
+        var batches = await db.FinishedGoodBatches.AsNoTracking().Where(b => dates.Contains(b.ProductionDate))
+            .Select(b => new { b.BagNumber, b.Quantity }).ToListAsync();
         var options = new List<QcShiftOption>();
         foreach (var shift in assignments.GroupBy(a => (a.AssignmentDate, LotCode.ShiftNumber(a.Shift))))
         {
             var assignment = shift.First();
             var prefix = LotCode.ShiftPrefix(assignment.AssignmentDate, shift.Key.Item2!.Value);
-            var next = codes.Where(code => code.StartsWith(prefix, StringComparison.Ordinal))
-                .Select(code => LotCode.Sequence(code) ?? 0).DefaultIfEmpty(0).Max() + 1;
+            var shiftBatches = batches.Where(batch => batch.BagNumber.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+            var next = shiftBatches.Select(batch => LotCode.Sequence(batch.BagNumber) ?? 0).DefaultIfEmpty(0).Max() + 1;
             options.Add(new QcShiftOption(assignment.AssignmentId, assignment.AssignmentDate, assignment.Shift,
-                prefix, null, next));
+                prefix, null, next, materialByShift.GetValueOrDefault((assignment.AssignmentDate, assignment.Shift)),
+                shiftBatches.Sum(batch => batch.Quantity)));
         }
         return options;
     }
 
-    public async Task<(bool HasChipperAssignment, List<PersonnelAssignment> AvailableShifts)> ConsumptionShiftOptions(
+    private async Task<Dictionary<(DateOnly Date, string? Shift), decimal>> ConsumedMaterialByShiftAsync(DateOnly[] dates)
+    {
+        if (dates.Length == 0) return [];
+        var reports = await db.EndOfShiftReports.AsNoTracking()
+            .Where(report => dates.Contains(report.ShiftDate) && report.Assignment.Shift != null)
+            .Select(report => new { report.ReportId, report.ShiftDate, report.Assignment.Shift, report.Assignment.TaskDescription })
+            .ToListAsync();
+        var chippingReports = reports.Where(report => ProductionAssignmentTasks.IsChipping(report.TaskDescription)).ToList();
+        var reportIds = chippingReports.Select(report => report.ReportId).ToArray();
+        if (reportIds.Length == 0) return [];
+        var quantities = await db.ShiftMaterialUsages.AsNoTracking().Where(usage => reportIds.Contains(usage.ReportId))
+            .GroupBy(usage => usage.ReportId)
+            .Select(group => new { ReportId = group.Key, QuantityKg = group.Sum(usage => usage.Quantity) })
+            .ToListAsync();
+        var quantityByReport = quantities.ToDictionary(item => item.ReportId, item => item.QuantityKg);
+        return chippingReports.GroupBy(report => (report.ShiftDate, report.Shift))
+            .ToDictionary(group => group.Key,
+                group => group.Sum(report => quantityByReport.GetValueOrDefault(report.ReportId)));
+    }
+
+    public async Task<(bool HasChipperAssignment, bool HasNotStartedChipperShift, List<PersonnelAssignment> AvailableShifts)> ConsumptionShiftOptions(
         int staff, DateOnly date, string? shift = null)
     {
         var assignments = await db.PersonnelAssignments.AsNoTracking()
@@ -119,9 +150,13 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
         var stopped = await StoppedShifts(staff, [date]);
         var chipperAssignments = assignments.Where(a => ProductionAssignmentTasks.IsChipping(a.Assignment.TaskDescription)
             && !stopped.Contains((a.Assignment.AssignmentDate, a.Assignment.Shift ?? ""))).ToList();
-        var availableShifts = chipperAssignments.Where(a => !a.HasReport).Select(a => a.Assignment)
+        var notStartedShifts = chipperAssignments.Where(a => !a.HasReport
+            && ShiftStart(a.Assignment.AssignmentDate, a.Assignment.Shift) is DateTime start && Now < start).ToList();
+        var availableShifts = chipperAssignments.Where(a => !a.HasReport
+                && ShiftStart(a.Assignment.AssignmentDate, a.Assignment.Shift) is DateTime start && Now >= start)
+            .Select(a => a.Assignment)
             .GroupBy(a => new { a.AssignmentDate, a.Shift }).Select(shift => shift.First()).ToList();
-        return (chipperAssignments.Count > 0, availableShifts);
+        return (chipperAssignments.Count > 0, notStartedShifts.Count > 0, availableShifts);
     }
 
     public async Task<HashSet<(DateOnly Date, string? Shift)>> ChippingShiftsAsync(int staff, DateOnly[] dates)
@@ -138,6 +173,8 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public Task<int> RequestQc(int staff, int assignmentId, int? bags, string? note,
         bool hasShiftIncident = false, string? exceptionReason = null, int? recheckRequestId = null) => Change(async () => {
         await Actor(staff, RoleConstants.Staff); var a = await OwnAssignment(assignmentId, staff);
+        Need(ShiftStart(a.AssignmentDate, a.Shift) is DateTime shiftStart && Now >= shiftStart,
+            "Chưa đến giờ bắt đầu ca. Bạn chỉ có thể gửi yêu cầu QC khi ca đã bắt đầu.");
         Need(!(await StoppedShifts(staff, [a.AssignmentDate])).Contains((a.AssignmentDate, a.Shift ?? "")),
             "Bạn đã được ghi nhận không thể tiếp tục làm việc trong ca này.");
         var shift = LotCode.ShiftNumber(a.Shift);
@@ -158,6 +195,14 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
             throw new ProductionFlowException("Ca này đang được cấp mã lô. Vui lòng thử gửi lại.");
         }
 
+        var consumedMaterialKg = (await ConsumedMaterialByShiftAsync([a.AssignmentDate]))
+            .GetValueOrDefault((a.AssignmentDate, a.Shift));
+        Need(consumedMaterialKg > 0,
+            "Ca này chưa có phiếu nguyên liệu tiêu thụ từ Máy băm. Hãy gửi phiếu tiêu thụ trước khi gửi QC.");
+        var producedFinishedKg = await db.FinishedGoodBatches.AsNoTracking()
+            .Where(batch => batch.BagNumber.StartsWith(prefix))
+            .SumAsync(batch => (decimal?)batch.Quantity) ?? 0m;
+
         var text = Text(note, 5000, "ghi chú");
         FinishedGoodBatch batch;
         string? incidentNote;
@@ -169,6 +214,8 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
                 && LotCode.ShiftNumber(old.Assignment.Shift) == shift && old.Inspection.Status == "Completed"
                 && old.Inspection.Result == "Fail", "Không thể yêu cầu kiểm tra lại lô này.");
             batch = old!.Inspection.Batch;
+            Need(producedFinishedKg <= consumedMaterialKg,
+                $"Tổng thành phẩm trong ca ({producedFinishedKg:N2} kg) đang vượt nguyên liệu tiêu thụ ({consumedMaterialKg:N2} kg).");
             Need(batch.Status == "QC Failed", "Lô thành phẩm không còn ở trạng thái cần kiểm tra lại.");
             batch.Status = "Pending QC";
             var firstLine = old.Inspection.Note?.Split('\n', 2)[0];
@@ -177,6 +224,9 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
         else
         {
             Need(bags is >= 1 and <= FinishedGoodsQuantity.MaxBags, "Số bao thành phẩm phải là số nguyên dương trong giới hạn cho phép.");
+            var finishedKg = (decimal)bags!.Value * FinishedGoodsQuantity.KilogramsPerBag;
+            Need(producedFinishedKg + finishedKg <= consumedMaterialKg,
+                $"Tổng thành phẩm sau khi thêm lô sẽ là {(producedFinishedKg + finishedKg):N2} kg, vượt nguyên liệu tiêu thụ trong ca ({consumedMaterialKg:N2} kg).");
             var codes = await db.FinishedGoodBatches.Where(b => b.BagNumber.StartsWith(prefix))
                 .Select(b => b.BagNumber).ToListAsync();
             var hasRequest = codes.Count == 0 && await db.ProductionQualityRequests.AnyAsync(q =>
@@ -349,6 +399,8 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
     public Task<int> SaveConsumption(int staff, int assignmentId, List<MaterialUsageInput> materials, string? note, int reportId = 0,
         DateOnly? selectedDate = null, string? selectedShift = null) => Change(async () => {
         await Actor(staff, RoleConstants.Staff); var assignment = await OwnAssignment(assignmentId, staff);
+        Need(ShiftStart(assignment.AssignmentDate, assignment.Shift) is DateTime shiftStart && Now >= shiftStart,
+            "Chưa đến giờ bắt đầu ca. Bạn chỉ có thể gửi phiếu tiêu thụ khi ca đã bắt đầu.");
         if (reportId == 0) Need(!(await StoppedShifts(staff, [assignment.AssignmentDate])).Contains((assignment.AssignmentDate, assignment.Shift ?? "")),
             "Bạn đã được ghi nhận không thể tiếp tục làm việc trong ca này.");
         var availableKg = await db.RawMaterials.Where(x => x.Unit.Trim().ToLower() == "kg")
@@ -444,7 +496,9 @@ public sealed class ProductionFlow(ProductionManagementDbContext db)
         await Actor(staff, RoleConstants.Staff);
         var q = await QualityQuery.SingleOrDefaultAsync(x => x.RequestId == requestId);
         Need(q?.Inspection.RequestedBy == staff && q.Assignment.StaffId == staff, "Không tìm thấy yêu cầu QC của bạn.");
-        Need(q!.Inspection.Status == "Completed" && q.Inspection.Result == "Pass", "Chỉ được yêu cầu nhập kho sau khi QC trả kết quả đạt.");
+        Need(ShiftStart(q!.Assignment.AssignmentDate, q.Assignment.Shift) is DateTime shiftStart && Now >= shiftStart,
+            "Chưa đến giờ bắt đầu ca. Bạn chỉ có thể gửi yêu cầu nhập kho khi ca đã bắt đầu.");
+        Need(q.Inspection.Status == "Completed" && q.Inspection.Result == "Pass", "Chỉ được yêu cầu nhập kho sau khi QC trả kết quả đạt.");
         Need(q.Assignment.Status != "Cancelled", "Phân công đã bị hủy.");
         Need(!await db.FinishedGoodsReceipts.AnyAsync(x => x.QualityRequestId != requestId
             && x.QualityRequest.Inspection.BatchId == q.Inspection.BatchId),

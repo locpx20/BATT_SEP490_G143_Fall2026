@@ -44,6 +44,8 @@
                 previousShift = shiftKey;
                 var canManage = q != null && Model.CanManageStaffQc(q);
                 var pending = canManage && q is { RequestId: > 0 } && q.Inspection.Status == "Pending" && q.Inspection.InspectedBy == null && q.Receipt == null;
+                var shiftStart = ProductionFlow.ShiftStart(row.Date, row.Shift);
+                var shiftStarted = shiftStart.HasValue && scheduleNow >= shiftStart.Value;
                 <tr class="@(firstInShift ? "staff-lots-first" : "staff-lots-continuation")">
                     @if (firstInShift) { <td rowspan="@groupSizes[shiftKey]" class="staff-lots-shift">@row.Date.ToString("dd/MM/yyyy")<br /><small>@row.Shift</small></td> }
                     <td class="staff-lots-code-cell">@(q?.Inspection.Batch.BagNumber ?? "—")</td>
@@ -90,15 +92,19 @@
                         <td rowspan="@groupSizes[shiftKey]" class="staff-lots-create-cell">
                             @{ var firstLot = q == null && createOption?.NextSequence == 1;
                                var shiftEnd = ProductionFlow.ShiftEnd(row.Date, row.Shift); }
-                            @if (createOption != null && (firstLot || (shiftEnd.HasValue && scheduleNow < shiftEnd.Value))) {
+                            @if (createOption != null && shiftStarted && (firstLot || (shiftEnd.HasValue && scheduleNow < shiftEnd.Value))) {
                                 <button type="button" class="closeout-button secondary" data-workflow-request-qc data-assignment="@createOption.AssignmentId" data-date-label="@row.Date.ToString("dd/MM/yyyy")" data-shift-label="@row.Shift" data-add-lot-remaining-ms="@(firstLot ? null : ((long)(shiftEnd!.Value - scheduleNow).TotalMilliseconds).ToString(CultureInfo.InvariantCulture))">@(firstLot ? "Gửi yêu cầu QC" : "Tạo thêm lô")</button>
+                            } else if (createOption != null && !shiftStarted) {
+                                <small class="staff-lots-overdue">Chưa đến giờ bắt đầu ca</small>
                             }
                         </td>
                     }
                     <td>
                       <div class="staff-workflow-actions">
-                        @if (canManage && q is { RequestId: > 0 } && q.Inspection.Status == "Completed" && q.Inspection.Result == "Pass" && q.Receipt == null) {
+                        @if (canManage && q is { RequestId: > 0 } && q.Inspection.Status == "Completed" && q.Inspection.Result == "Pass" && q.Receipt == null && shiftStarted) {
                             <form method="post" asp-page-handler="RequestReceipt"><input type="hidden" name="requestId" value="@q.RequestId" /><button class="closeout-button primary" type="submit">Yêu cầu nhập kho</button></form>
+                        } else if (canManage && q is { RequestId: > 0 } && q.Inspection.Status == "Completed" && q.Inspection.Result == "Pass" && q.Receipt == null && !shiftStarted) {
+                            <small class="staff-lots-overdue">Chưa đến giờ bắt đầu ca</small>
                         }
                         @if (pending && LotCode.BagCount(q!.Inspection.Batch.BagNumber) is { } bags) {
                             <button type="button" class="staff-workflow-action" aria-label="Chỉnh sửa yêu cầu QC" title="Chỉnh sửa yêu cầu QC" data-workflow-edit data-id="@q.RequestId" data-bags="@bags" data-note="@q.Inspection.Note"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
@@ -131,7 +137,10 @@
             <select name="assignmentId" hidden tabindex="-1" aria-label="Ca được chọn">
                 <option value="">Chọn ca</option>
                 @foreach (var assignment in options) {
-                    <option value="@assignment.AssignmentId" data-lot-prefix="@assignment.LotPrefix" data-next-sequence="@assignment.NextSequence" data-recheck-lot="@assignment.RecheckLot" data-recheck-bags="@LotCode.BagCount(assignment.RecheckLot)">@assignment.Shift</option>
+                    <option value="@assignment.AssignmentId" data-lot-prefix="@assignment.LotPrefix" data-next-sequence="@assignment.NextSequence"
+                            data-consumed-material-kg="@assignment.ConsumedMaterialKg.ToString(CultureInfo.InvariantCulture)"
+                            data-produced-finished-kg="@assignment.ProducedFinishedKg.ToString(CultureInfo.InvariantCulture)"
+                            data-recheck-lot="@assignment.RecheckLot" data-recheck-bags="@LotCode.BagCount(assignment.RecheckLot)">@assignment.Shift</option>
                 }
             </select>
             <partial name="_QcBagFields" />

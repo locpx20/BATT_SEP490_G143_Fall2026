@@ -124,7 +124,6 @@ namespace BATT_PPMS.Pages.QC
             var check=RequireRole(RoleConstants.Staff,RoleConstants.QCStaff,RoleConstants.WarehouseStaff,RoleConstants.Manager,RoleConstants.Owner);
             if(check!=null)return check;
             var query=_context.ProductionQualityRequests.AsNoTracking().Where(x=>x.RequestId==requestId);
-            if(IsStaff)query=query.Where(x=>x.Inspection.RequestedBy==CurrentUserId);
             var item=await query.Select(x=>new{x.ResultImage,x.ResultImageType}).SingleOrDefaultAsync();
             var image = QcEvidence.Get(item?.ResultImage, item?.ResultImageType, imageIndex);
             if(image == null)return NotFound();

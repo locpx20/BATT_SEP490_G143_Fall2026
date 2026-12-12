@@ -192,6 +192,7 @@
     background: var(--primary-light);
 }
 .labor-form-shift .labor-shift-choice { min-width: 150px; }
+.labor-shift-active-note { display: block; margin-top: 6px; color: var(--labor-muted); font-size: 12px; line-height: 1.4; }
 .labor-form-fields { display: grid; gap: 20px; min-inline-size: 0; margin: 0; padding: 18px 22px; border: 0; }
 .labor-form-note { min-inline-size: 0; margin: 0; padding: 18px 22px; border: 0; }
 .labor-form-fields:not([hidden]) + .labor-form-note { padding-top: 0; }

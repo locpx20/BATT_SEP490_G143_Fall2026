@@ -15,10 +15,12 @@ public class ConsumptionModel(ProductionManagementDbContext db) : BasePageModel
         && (HasSearchedDate || (DateFilter ?? Today) == Today);
     public string EntryNotice => !CanEnterSelectedDate ? SearchDateMessage
         : !HasScheduledShift ? (SelectedDate == Today ? "Hôm nay chưa có ca làm việc được phân công." : "Ngày này chưa có ca làm việc được phân công.")
+        : HasNotStartedChipperShift ? "Ca làm việc chưa bắt đầu. Bạn chỉ có thể gửi phiếu tiêu thụ từ giờ bắt đầu ca."
         : HasChipperAssignment ? "Các ca bạn được phân công Máy băm đã có phiếu tiêu hao."
         : "Bạn không có quyền nhập: bạn chưa được phân công Máy băm trong ca này.";
     private const string SearchDateMessage = "Chọn ngày làm việc và bấm Tìm kiếm trước khi nhập phiếu.";
     public bool HasChipperAssignment { get; private set; }
+    public bool HasNotStartedChipperShift { get; private set; }
     public bool HasScheduledShift { get; private set; }
     private HashSet<(DateOnly Date, string? Shift)> _chippingShifts = [];
     public string PaginationTarget => "/Warehouse/Consumption";
@@ -142,7 +144,7 @@ public class ConsumptionModel(ProductionManagementDbContext db) : BasePageModel
                 HasScheduledShift = await db.PersonnelAssignments.AsNoTracking()
                     .AnyAsync(a => a.AssignmentDate == SelectedDate && a.Status != "Cancelled"
                         && a.Shift != null && a.Shift.Trim() != "");
-                (HasChipperAssignment, Assignments) = await flow.ConsumptionShiftOptions(CurrentUserId, SelectedDate, ShiftFilter);
+                (HasChipperAssignment, HasNotStartedChipperShift, Assignments) = await flow.ConsumptionShiftOptions(CurrentUserId, SelectedDate, ShiftFilter);
             }
         }
         Notices=await Notifier.TakeUnreadAsync(db,CurrentUserId,preserveWarehouseNavigationNotices:IsWarehouseStaff,urlPrefix:"/Warehouse/Consumption");

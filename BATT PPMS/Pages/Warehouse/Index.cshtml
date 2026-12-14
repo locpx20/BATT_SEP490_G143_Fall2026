@@ -101,6 +101,11 @@
             background: #dde8de;
             color: #193f35;
         }
+        .qc-evidence-list { margin-top: 4px; }
+        .qc-evidence-list > summary { cursor: pointer; list-style: none; }
+        .qc-evidence-list > summary::-webkit-details-marker { display: none; }
+        .qc-evidence-list-items { display: grid; justify-items: start; gap: 3px; padding: 4px 8px; }
+        .qc-evidence-list-items a { color: #2f6153; font-size: 13px; }
         .badge-warning-subtle {
             background: #fef3c7;
             color: #92400e;
@@ -567,10 +572,15 @@
                                             </td>
                                             <td>
                                                 @if (q.ResultImage != null) {
-                                                    <a href="@Url.Page("/QC/Index", "Image", new { requestId = q.RequestId })" target="_blank" rel="noopener"
-                                                       class="qc-img-badge" title="Xem biên bản kiểm tra">
-                                                        <i class="bi bi-image"></i> Xem biên bản
-                                                    </a>
+                                                    var imageCount = QcEvidence.Count(q.ResultImage, q.ResultImageType);
+                                                    <details class="qc-evidence-list">
+                                                        <summary class="qc-img-badge" title="Xem tất cả ảnh QC"><i class="bi bi-images"></i> Ảnh QC (@imageCount)</summary>
+                                                        <div class="qc-evidence-list-items">
+                                                            @for (var imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+                                                                <a href="@Url.Page("/QC/Index", "Image", new { requestId = q.RequestId, imageIndex })" target="_blank" rel="noopener">Xem ảnh @(imageIndex + 1)</a>
+                                                            }
+                                                        </div>
+                                                    </details>
                                                 } else {
                                                     <span style="color: #96a298; font-size: 13px;">Chưa có ảnh</span>
                                                 }
@@ -675,11 +685,16 @@
                                         </div>
 
                                         @if (r.ResultImage != null) {
+                                            var imageCount = QcEvidence.Count(r.ResultImage, r.ResultImageType);
                                             <div style="margin-bottom: 16px;">
-                                                <a href="@Url.Page("/QC/Index", "Image", new { requestId = r.RequestId })" target="_blank" rel="noopener"
-                                                   class="qc-img-badge" style="font-size: 13px; padding: 6px 12px; display: inline-flex;">
-                                                    <i class="bi bi-image"></i> Xem ảnh biên bản nghiệm thu QC
-                                                </a>
+                                                <details class="qc-evidence-list">
+                                                    <summary class="qc-img-badge" title="Xem tất cả ảnh QC"><i class="bi bi-images"></i> Ảnh QC (@imageCount)</summary>
+                                                    <div class="qc-evidence-list-items">
+                                                        @for (var imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+                                                            <a href="@Url.Page("/QC/Index", "Image", new { requestId = r.RequestId, imageIndex })" target="_blank" rel="noopener">Xem ảnh @(imageIndex + 1)</a>
+                                                        }
+                                                    </div>
+                                                </details>
                                             </div>
                                         }
                                     </div>
@@ -866,10 +881,15 @@
                                                     @LotCode.ForListDisplay(r.QualityRequest.Inspection.Batch.BagNumber)
                                                 </div>
                                                 @if (r.QualityRequest.ResultImage != null) {
-                                                    <a href="@Url.Page("/QC/Index", "Image", new { requestId = r.QualityRequestId })" target="_blank" rel="noopener"
-                                                       class="qc-img-badge" title="Xem ảnh biên bản kiểm tra QC đạt">
-                                                        <i class="bi bi-image"></i> Ảnh QC đạt
-                                                    </a>
+                                                    var imageCount = QcEvidence.Count(r.QualityRequest.ResultImage, r.QualityRequest.ResultImageType);
+                                                    <details class="qc-evidence-list">
+                                                        <summary class="qc-img-badge" title="Xem tất cả ảnh QC"><i class="bi bi-images"></i> Ảnh QC đạt (@imageCount)</summary>
+                                                        <div class="qc-evidence-list-items">
+                                                            @for (var imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+                                                                <a href="@Url.Page("/QC/Index", "Image", new { requestId = r.QualityRequestId, imageIndex })" target="_blank" rel="noopener">Xem ảnh @(imageIndex + 1)</a>
+                                                            }
+                                                        </div>
+                                                    </details>
                                                 }
                                             </td>
 
@@ -968,6 +988,7 @@
                                                             data-disc-note="@r.DiscrepancyNote"
                                                             data-rej-reason="@(Model.StaffView && !isRejected ? null : r.RejectionReason)"
                                                             data-qc-img-url="@(r.QualityRequest.ResultImage != null ? Url.Page("/QC/Index", "Image", new { requestId = r.QualityRequestId }) : "")"
+                                                            data-qc-img-count="@(r.QualityRequest.ResultImage != null ? QcEvidence.Count(r.QualityRequest.ResultImage, r.QualityRequest.ResultImageType) : 0)"
                                                             onclick="openDetailModal(this)"
                                                             title="Xem chi tiết phiếu nhập"
                                                             aria-label="@(Model.StaffView && isRejected ? "Sửa và gửi lại yêu cầu" : "Xem chi tiết phiếu nhập")">
@@ -1189,9 +1210,8 @@
             </div>
 
             <div id="detailQcImgWrap" style="display: none;">
-                <a id="detailQcImgLink" class="wh-dialog-button" target="_blank" rel="noopener">
-                    <i class="bi bi-image" aria-hidden="true"></i> Xem ảnh kết quả kiểm tra QC
-                </a>
+                <span class="wh-dialog-label">Ảnh kết quả kiểm tra QC</span>
+                <div id="detailQcImgLinks" class="qc-evidence-list-items"></div>
             </div>
             @if (Model.StaffView && Model.EffectiveStep == 4) {
                 <form method="post" asp-page-handler="RequestReceipt" id="staff-revise-receipt" class="staff-receipt-detail-actions" hidden>
@@ -1345,7 +1365,23 @@
             // Ảnh QC
             const qcImgWrap = document.getElementById('detailQcImgWrap');
             if (d.qcImgUrl && d.qcImgUrl.trim() !== '') {
-                document.getElementById('detailQcImgLink').href = d.qcImgUrl;
+                const links = document.getElementById('detailQcImgLinks');
+                links.replaceChildren();
+                const imageCount = Math.max(1, Number.parseInt(d.qcImgCount || '1', 10));
+                for (let imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+                    const url = new URL(d.qcImgUrl, location.href);
+                    url.searchParams.set('imageIndex', String(imageIndex));
+                    const link = document.createElement('a');
+                    link.href = url.toString();
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                    link.className = 'wh-dialog-button';
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-image';
+                    icon.setAttribute('aria-hidden', 'true');
+                    link.append(icon, document.createTextNode(' Xem ảnh ' + (imageIndex + 1)));
+                    links.append(link);
+                }
                 qcImgWrap.style.display = 'block';
             } else {
                 qcImgWrap.style.display = 'none';

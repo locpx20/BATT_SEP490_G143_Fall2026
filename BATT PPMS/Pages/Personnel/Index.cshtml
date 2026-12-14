@@ -236,7 +236,7 @@
                             @if (hours.Length > 0) { <span><i class="bi bi-clock" aria-hidden="true"></i> @hours</span> }
                         </div>
                         <span class="labor-status" data-status="@plan.Status">@PersonnelIndexModel.AssignmentStatusLabel(plan.Status)</span>
-                        @if (Model.CanCreatePlan && day == Model.Today && plan.Shift is { } shift
+                        @if (Model.CanCreatePlan && day >= Model.Today && plan.Shift is { } shift
                             && PersonnelIndexModel.ProductionShifts.Contains(shift) && plan.Status != "Cancelled") {
                             <a class="labor-button" asp-page="./Index" asp-route-PlanDate="@dateValue" asp-route-EditShift="@shift"
                                aria-label="Chỉnh sửa @shift"><i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa</a>

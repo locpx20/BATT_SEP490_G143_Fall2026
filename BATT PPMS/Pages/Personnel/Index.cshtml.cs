@@ -724,7 +724,7 @@ namespace BATT_PPMS.Pages.Personnel
             if (!CanCreatePlan) return RedirectToPage("/Auth/AccessDenied");
             var day = PlanDate ?? Today;
             var shift = EditShift;
-            if (shift == null || !ProductionShifts.Contains(shift) || !CanReportAbsenceFor(day, shift))
+            if (shift == null || !ProductionShifts.Contains(shift) || day < Today)
                 return PlanEditUnavailable(day);
 
             var assignments = await EditableAssignments(day, shift).AsNoTracking().ToListAsync();
@@ -988,7 +988,7 @@ namespace BATT_PPMS.Pages.Personnel
                 ? Partial("_CreateDayPlan", this) : Page();
         }
 
-        private IActionResult PlanEditUnavailable(DateOnly day, string message = "Chỉ được chỉnh sửa phân công của ngày hôm nay.")
+        private IActionResult PlanEditUnavailable(DateOnly day, string message = "Chỉ được chỉnh sửa lịch đã có từ hôm nay trở đi.")
         {
             ErrorMessage = message;
             return RedirectToPage(new { PlanDate = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
@@ -1187,7 +1187,7 @@ namespace BATT_PPMS.Pages.Personnel
             if (check != null) return check;
             var day = NewPlanDate;
             var shift = EditShift;
-            if (day != Today || shift == null || !ProductionShifts.Contains(shift))
+            if (day < Today || shift == null || !ProductionShifts.Contains(shift))
                 return PlanEditUnavailable(day);
             if (!ModelState.IsValid || ShiftInputs.Count != 1)
                 return await ShowPlanErrorAsync("Vui lòng kiểm tra các trường số lượng và phân công.");
@@ -1303,7 +1303,7 @@ namespace BATT_PPMS.Pages.Personnel
                     _context.PersonnelAssignments.RemoveRange(removed);
                     _context.PersonnelAssignments.AddRange(added);
                     await NotifyWarehouseOfPlanAsync(input.IsDayOff ? [] : [shift], materialKg, input.IsDayOff ? [shift] : []);
-                    if (day != Today) return PlanEditUnavailable(day);
+                    if (day < Today) return PlanEditUnavailable(day);
                     await _context.SaveChangesAsync();
                 }
                 await transaction.CommitAsync();

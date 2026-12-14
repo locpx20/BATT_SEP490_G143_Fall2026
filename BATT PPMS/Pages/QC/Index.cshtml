@@ -35,7 +35,9 @@
                             }
                         </select>
                     </div>
+                    @{ ViewData["HideQcBagLimit"] = Model.StaffView; }
                     <partial name="_QcBagFields" />
+                    @{ ViewData.Remove("HideQcBagLimit"); }
                     <div class="closeout-field">
                         <label for="qcNote">Ghi chú lô hàng</label>
                         <textarea name="note" id="qcNote" maxlength="5000" rows="3"></textarea>

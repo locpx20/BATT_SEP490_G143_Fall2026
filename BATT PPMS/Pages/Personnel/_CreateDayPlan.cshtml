@@ -29,7 +29,7 @@
                 <i class="bi bi-exclamation-circle" aria-hidden="true"></i> @Model.ErrorMessage
             </p>
         }
-        @if (editing && Model.NewPlanDate != today) { <p class="labor-message">Ca 3 hôm trước chỉ có thể ghi nhận công nhân dừng làm; không thể sửa phân công cũ.</p> }
+        @if (editing && Model.NewPlanDate < today) { <p class="labor-message">Không thể chỉnh sửa lịch phân công của ngày đã qua.</p> }
         <div class="labor-form-date">
             <div>
                 <label asp-for="NewPlanDate">Ngày sản xuất</label>
@@ -84,12 +84,12 @@
                     </div>
                     @if (!editing) {
                         <div data-plan-existing hidden="@(!scheduled && !expired)">
-                            <a class="labor-button" asp-page="./Index" asp-route-PlanDate="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                            <a class="labor-button" asp-page="./Index" asp-route-PlanDate="@Model.NewPlanDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
                                asp-route-EditShift="@shift" aria-label="Chỉnh sửa @shift" data-plan-edit
-                               hidden="@(Model.NewPlanDate != today || !scheduled)">
+                               hidden="@(Model.NewPlanDate < today || !scheduled)">
                                 <i class="bi bi-pencil" aria-hidden="true"></i> Chỉnh sửa
                             </a>
-                            <span data-plan-readonly hidden="@(Model.NewPlanDate == today || !scheduled)">Đã có lịch</span>
+                            <span data-plan-readonly hidden="@(Model.NewPlanDate >= today || !scheduled)">Đã có lịch</span>
                             <span data-plan-expired hidden="@(!expired)">Ca đã hết giờ, chưa phân công</span>
                         </div>
                     }
@@ -167,7 +167,7 @@
         } else {
             <button class="labor-button" type="button" data-plan-close>Hủy</button>
         }
-        <button class="labor-button labor-primary" type="submit" disabled="@((editing && Model.NewPlanDate != today) || (!editing && Model.ExistingCreateShifts.Count == shifts.Count))">
+        <button class="labor-button labor-primary" type="submit" disabled="@((editing && Model.NewPlanDate < today) || (!editing && Model.ExistingCreateShifts.Count == shifts.Count))">
             <i class="bi bi-check2-circle" aria-hidden="true"></i> @(editing ? "Lưu chỉnh sửa" : "Lưu phân công công việc")
         </button>
     </footer>

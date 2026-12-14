@@ -130,7 +130,7 @@
         const note = shift.querySelector('[data-plan-note]');
         const off = mode.querySelector('option[value="Off"]');
         if (off) {
-            off.disabled = date.value !== form.dataset.today;
+            off.disabled = date.value < form.dataset.today;
             if (off.disabled && mode.value === 'Off') mode.value = mode.options[0].value;
         }
         const working = !mode.disabled && mode.value === 'Work';
@@ -144,7 +144,7 @@
     }
 
     function setScheduledShifts(scheduled, expired) {
-        const canEdit = date.value === form.dataset.today;
+        const canEdit = date.value >= form.dataset.today;
         const occupiedNames = new Set(scheduled.map(name => name.toLowerCase()));
         const expiredNames = new Set(expired.map(name => name.toLowerCase()));
         let hasAvailableShift = false;
@@ -156,7 +156,13 @@
             const mode = shift.querySelector('[data-plan-mode]');
             shift.querySelector('[data-plan-choice]').hidden = occupied || isExpired;
             shift.querySelector('[data-plan-existing]').hidden = !occupied && !isExpired;
-            shift.querySelector('[data-plan-edit]').hidden = !canEdit || !occupied;
+            const editLink = shift.querySelector('[data-plan-edit]');
+            editLink.hidden = !canEdit || !occupied;
+            if (date.value) {
+                const editUrl = new URL(editLink.href, location.href);
+                editUrl.searchParams.set('PlanDate', date.value);
+                editLink.href = editUrl.toString();
+            }
             shift.querySelector('[data-plan-readonly]').hidden = canEdit || !occupied;
             shift.querySelector('[data-plan-expired]').hidden = !isExpired;
             mode.disabled = occupied || isExpired;
@@ -227,7 +233,10 @@
             calculate();
         }
     });
-    if (date) date.addEventListener('change', loadPlanContext);
+    if (date) {
+        date.addEventListener('change', loadPlanContext);
+        date.addEventListener('change', () => shifts.forEach(updateShift));
+    }
     if (form.dataset.scheduledUrl) {
         date.addEventListener('change', loadScheduledShifts);
         window.setInterval(() => {
